@@ -4,14 +4,13 @@
  */
 
 import { Constants } from '../core/Constants.js';
-import { FirestorePresenceProvider } from '../features/presence/providers/FirestorePresenceProvider.js';
-import { RTDBPresenceProvider } from '../features/presence/providers/RTDBPresenceProvider.js';
-
 export class PresenceRepositoryClass {
     constructor() {
-        this.provider = Constants.FEATURE_FLAGS.USE_RTDB_PRESENCE 
-            ? new RTDBPresenceProvider() 
-            : new FirestorePresenceProvider();
+        this.provider = null;
+    }
+
+    setProvider(provider) {
+        this.provider = provider;
     }
 
     async updatePresence(courseId, lessonId, userId, data) {

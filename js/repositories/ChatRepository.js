@@ -63,10 +63,11 @@ export class ChatRepositoryClass {
         }
     }
 
-    onMessagesSnapshot(lessonId, channel, callback, limit = 30) {
+    onMessagesSnapshot(courseId, lessonId, channel, callback, limit = 30) {
         try {
             const db = FirebaseManager.getFirestore();
             return db.collection(Constants.COLLECTIONS.COURSE_CHATS)
+                .where('courseId', '==', courseId)
                 .where('lessonId', '==', lessonId)
                 .where('channel', '==', channel)
                 .orderBy('timestamp', 'desc')

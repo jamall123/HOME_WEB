@@ -91,6 +91,7 @@ class ChatControllerClass {
         if (!lessonId) return;
 
         this.channelUnsubscribe = ChatService.subscribeToChannel(
+            this.engine.courseId,
             lessonId, 
             channelName, 
             30, 
@@ -132,66 +133,78 @@ class ChatControllerClass {
         if (this.isSending) return;
         this.isSending = true;
 
-        const channel = this.cache.activeChannel;
-        // Instructor only validation for announcements
-        if (channel === 'announcements' && !this.engine.isInstructor) {
-            this.isSending = false;
-            return;
-        }
-
-        // Room lock validation
-        if (this.engine.state.permissions && this.engine.state.permissions.chatLocked && !this.engine.isInstructor) {
-            NotificationManager.show("الدردشة مغلقة حالياً من قبل المدرب", "warning");
-            this.isSending = false;
-            return;
-        }
-
-        if (!navigator.onLine) {
-            this.queueOfflineMessage(text, channel, replyToId);
-            setTimeout(() => { this.isSending = false; }, 500);
-            return;
-        }
-
-        // Use courseId as fallback for LIVE mode
-        const lessonId = this.activeLessonId || this.engine?.courseId;
-        if (!lessonId) return;
-
-        // ── Optimistic insert: show message immediately ──
-        const tempId = 'opt_' + Date.now();
-        const optimisticMsg = {
-            id: tempId,
-            text,
-            channel,
-            userId: this.engine.currentUser.uid,
-            userName: this.engine.currentUser.displayName || this.engine.currentUser.name || 'مستخدم',
-            role: this.engine.currentUser.role || 'student',
-            timestamp: new Date(),
-            isOptimistic: true
-        };
-        this.cache.messages[channel] = [...(this.cache.messages[channel] || []), optimisticMsg];
-        if (this.activeLessonId) {
-            SessionCache.setChat(this.activeLessonId, this.cache.messages[channel], channel);
-        }
-        this.notifyUI();
-
         try {
-            await ChatService.sendMessage(
-                this.engine.courseId,
-                lessonId,
-                this.engine.currentUser.uid,
-                this.engine.currentUser.displayName || this.engine.currentUser.name || 'مستخدم',
-                this.engine.currentUser.role || 'student',
+            const channel = this.cache.activeChannel;
+            // Instructor only validation for announcements
+            if (channel === 'announcements' && !this.engine.isInstructor) {
+                return;
+            }
+
+            // Room lock validation
+            if (this.engine.state && this.engine.state.permissions && this.engine.state.permissions.chatLocked && !this.engine.isInstructor) {
+                NotificationManager.show("الدردشة مغلقة حالياً من قبل المدرب", "warning");
+                return;
+            }
+
+            if (!navigator.onLine) {
+                this.queueOfflineMessage(text, channel, replyToId);
+                return;
+            }
+
+            // Use courseId as fallback for LIVE mode
+            const lessonId = this.activeLessonId || this.engine?.courseId;
+            if (!lessonId) {
+                NotificationManager.show("عذراً، يبدو أنك دخلت الرابط بشكل خاطئ، يرجى العودة للكورس والدخول مجدداً", "error");
+                return;
+            }
+
+            if (!this.engine.currentUser) {
+                NotificationManager.show("الرجاء تسجيل الدخول أولاً للتمكن من المشاركة", "error");
+                console.error("ChatController: No current user");
+                return;
+            }
+
+            // ── Optimistic insert: show message immediately ──
+            const tempId = 'opt_' + Date.now();
+            const optimisticMsg = {
+                id: tempId,
                 text,
                 channel,
-                replyToId
-            );
-        } catch (error) {
-            // Revert optimistic message on failure
-            this.cache.messages[channel] = this.cache.messages[channel].filter(m => m.id !== tempId);
+                userId: this.engine.currentUser.uid,
+                userName: this.engine.currentUser.displayName || this.engine.currentUser.name || 'مستخدم',
+                role: this.engine.currentUser.role || 'student',
+                timestamp: new Date(),
+                isOptimistic: true
+            };
+            this.cache.messages[channel] = [...(this.cache.messages[channel] || []), optimisticMsg];
+            if (this.activeLessonId) {
+                SessionCache.setChat(this.activeLessonId, this.cache.messages[channel], channel);
+            }
             this.notifyUI();
-            console.error("SendMessage failed", error);
+
+            try {
+                await ChatService.sendMessage(
+                    this.engine.courseId,
+                    lessonId,
+                    this.engine.currentUser.uid,
+                    this.engine.currentUser.displayName || this.engine.currentUser.name || 'مستخدم',
+                    this.engine.currentUser.role || 'student',
+                    text,
+                    channel,
+                    replyToId
+                );
+            } catch (error) {
+                // Revert optimistic message on failure
+                this.cache.messages[channel] = this.cache.messages[channel].filter(m => m.id !== tempId);
+                this.notifyUI();
+                NotificationManager.show("فشل إرسال الرسالة، يرجى التأكد من اتصالك وصلاحيات الدخول", "error");
+                console.error("SendMessage failed", error);
+            }
+        } catch (globalError) {
+            console.error("Error in sendMessage logic:", globalError);
+            NotificationManager.show("حدث خطأ غير متوقع أثناء الإرسال", "error");
         } finally {
-            setTimeout(() => { this.isSending = false; }, 500);
+            setTimeout(() => { this.isSending = false; }, 300);
         }
     }
 
@@ -225,10 +238,13 @@ class ChatControllerClass {
         if (queue.length === 0 || !navigator.onLine) return;
 
         const failed = [];
+        const lessonId = this.activeLessonId || this.engine?.courseId;
+
         for (const msg of queue) {
             try {
                 await ChatService.sendMessage(
                     this.engine.courseId,
+                    lessonId,
                     this.engine.currentUser.uid,
                     this.engine.currentUser.displayName,
                     this.engine.isInstructor ? 'instructor' : 'student',
@@ -294,13 +310,7 @@ class ChatControllerClass {
         ChatUI.render(this.cache);
     }
 
-    destroy() {
-        // Unsubscribe EventBus listener to prevent memory leak on re-init
-        if (this._playLectureUnsub) {
-            this._playLectureUnsub();
-            this._playLectureUnsub = null;
-        }
-
+    resetForLesson() {
         if (this.channelUnsubscribe) {
             this.channelUnsubscribe();
             this.channelUnsubscribe = null;
@@ -310,7 +320,7 @@ class ChatControllerClass {
             this.typingUnsubscribe = null;
         }
 
-        // Clear ghost typing status in Firestore before destroying
+        // Clear ghost typing status in Firestore before resetting
         clearTimeout(this.typingTimeout);
         if (this.engine?.courseId && this.engine?.currentUser?.uid && this.cache?.activeChannel) {
             ChatService.setTypingStatus(
@@ -330,6 +340,16 @@ class ChatControllerClass {
             isChatOpen: false
         };
         this.activeLessonId = null;
+    }
+
+    destroy() {
+        // Unsubscribe EventBus listener to prevent memory leak on re-init
+        if (this._playLectureUnsub) {
+            this._playLectureUnsub();
+            this._playLectureUnsub = null;
+        }
+
+        this.resetForLesson();
         this.engine = null;
     }
 }

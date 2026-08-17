@@ -85,6 +85,36 @@ export class CurriculumRepositoryClass {
         }
     }
 
+    subscribeToLessonsBatch(sectionIds, callback) {
+        if (!sectionIds || sectionIds.length === 0) {
+            callback([], []);
+            return () => {};
+        }
+        try {
+            const db = FirebaseManager.getFirestore();
+            const chunks = [];
+            for (let i = 0; i < sectionIds.length; i += 30) {
+                chunks.push(sectionIds.slice(i, i + 30));
+            }
+            
+            const unsubscribes = chunks.map(chunk => {
+                return db.collection(Constants.COLLECTIONS.CURRICULUM_LESSONS)
+                    .where('sectionId', 'in', chunk)
+                    .onSnapshot(snapshot => {
+                        let docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                        docs = docs.filter(doc => doc.status !== 'Deleted');
+                        docs.sort((a, b) => (a.order || 0) - (b.order || 0));
+                        callback(chunk, docs);
+                    }, error => {
+                        this._handleError(error, 'subscribeToLessonsBatch');
+                    });
+            });
+            return () => unsubscribes.forEach(u => u());
+        } catch (error) {
+            this._handleError(error, 'subscribeToLessonsBatch');
+        }
+    }
+
     async reorderItems(items, collectionName) {
         if (!items || items.length === 0) return;
         try {

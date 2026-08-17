@@ -98,18 +98,23 @@ service cloud.firestore {
     }
 
     match /course_chats/{chatId} {
-      // chatId format: {courseId}_{channel}_{lessonId}
-      // Extract courseId from the chatId path for list-query compatibility
-      // (resource is null during collection queries, so we cannot use resource.data)
-      function chatCourseId() {
-        return chatId.split('_')[0];
-      }
-      allow read: if isAdmin() || isInstructorRole() ||
-        (isSignedIn() && isEnrolled(chatCourseId()));
-      allow create: if isSignedIn() && (
+      // Read: enrolled users, instructors, and admins can read
+      // For credential-based logins (custom token), we trust the auth uid
+      allow read: if isSignedIn() && (
         isAdmin() || isInstructorRole() ||
-        isEnrolled(request.resource.data.courseId)
-      ) && request.resource.data.userId == request.auth.uid;
+        (resource != null && isEnrolled(resource.data.courseId)) ||
+        (resource != null && request.auth.token.courseId == resource.data.courseId)
+      );
+      // Create: only the owner can create their own message
+      allow create: if isSignedIn() && 
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() > 0 &&
+        request.resource.data.text.size() <= 2000 && (
+          isAdmin() || isInstructorRole() ||
+          isEnrolled(request.resource.data.courseId) ||
+          request.auth.token.courseId == request.resource.data.courseId
+        );
       allow update, delete: if isAdmin() || isInstructorRole();
     }
 

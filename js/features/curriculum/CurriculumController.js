@@ -4,7 +4,7 @@ import { AuthController } from '../auth/AuthController.js';
 import { CurriculumUI } from './CurriculumUI.js';
 import { CurriculumProgress } from './CurriculumProgress.js';
 import { SessionManager } from '../../core/SessionManager.js';
-import { RoomEngine } from '../../features/room/RoomController.js';
+// dynamic import RoomEngine when needed
 import { NotificationManager } from '../../features/global/NotificationManager.js'; // Assuming it was moved to core, or adjust accordingly
 import { eventBus, Events } from '../../core/EventBus.js';
 
@@ -32,6 +32,10 @@ class CurriculumControllerClass {
         if (this.unsubscribeSections) {
             this.unsubscribeSections();
             this.unsubscribeSections = null;
+        }
+        if (this.unsubscribeLessonsBatch) {
+            this.unsubscribeLessonsBatch();
+            this.unsubscribeLessonsBatch = null;
         }
         for (const sectionId in this.unsubscribeLessons) {
             this.unsubscribeLessons[sectionId]();
@@ -79,29 +83,44 @@ class CurriculumControllerClass {
             this.unsubscribeSections = CurriculumService.subscribeToSections(this.courseId, (sections) => {
                 this.cache.sections = sections;
                 
-                // Cleanup old lesson subscriptions that are no longer in sections
-                const currentSectionIds = new Set(sections.map(s => s.id));
-                for (const sectionId in this.unsubscribeLessons) {
+                const sectionIds = sections.map(s => s.id);
+
+                if (this.unsubscribeLessonsBatch) {
+                    this.unsubscribeLessonsBatch();
+                    this.unsubscribeLessonsBatch = null;
+                }
+
+                // Ensure cache has arrays for all sections
+                sectionIds.forEach(id => {
+                    if (!this.cache.lessons[id]) this.cache.lessons[id] = [];
+                });
+                
+                // Cleanup old sections from cache
+                const currentSectionIds = new Set(sectionIds);
+                for (const sectionId in this.cache.lessons) {
                     if (!currentSectionIds.has(sectionId)) {
-                        this.unsubscribeLessons[sectionId]();
-                        delete this.unsubscribeLessons[sectionId];
                         delete this.cache.lessons[sectionId];
                     }
                 }
 
-                sections.forEach(section => {
-                    if (!this.unsubscribeLessons[section.id]) {
-                        this.unsubscribeLessons[section.id] = CurriculumService.subscribeToLessons(section.id, async (lessons) => {
-                            this.cache.lessons[section.id] = lessons;
-                            
-                            // Perform initial active lesson logic ONLY on the first full load
-                            if (!initialLoadDone && this.isInitialLoadComplete()) {
-                                initialLoadDone = true;
-                                await this.handleInitialActiveLesson();
-                            } else {
-                                this.notifyUIRender();
-                            }
-                        });
+                this.unsubscribeLessonsBatch = CurriculumService.subscribeToLessonsBatch(sectionIds, async (chunkSectionIds, lessons) => {
+                    // Clear the cache for the sections in this chunk
+                    chunkSectionIds.forEach(id => {
+                        this.cache.lessons[id] = [];
+                    });
+                    
+                    // Group lessons by section
+                    lessons.forEach(lesson => {
+                        if (this.cache.lessons[lesson.sectionId]) {
+                            this.cache.lessons[lesson.sectionId].push(lesson);
+                        }
+                    });
+
+                    if (!initialLoadDone && this.isInitialLoadComplete()) {
+                        initialLoadDone = true;
+                        await this.handleInitialActiveLesson();
+                    } else {
+                        this.notifyUIRender();
                     }
                 });
 
@@ -298,8 +317,9 @@ class CurriculumControllerClass {
             if (lesson) {
                 try {
                     // Ensure the previous session is fully destroyed before opening the new one
+                    const { RoomEngine } = await import('../../features/room/RoomController.js');
                     if (RoomEngine && typeof RoomEngine.destroyRoomSession === 'function') {
-                        await RoomEngine.destroyRoomSession();
+                        await RoomEngine.destroyRoomSession(true);
                     }
 
                     // Switch the session globally

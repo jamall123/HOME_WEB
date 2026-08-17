@@ -79,12 +79,12 @@ export class PresenceControllerClass {
         // Listen for global events to stop session
         if (!this.globalListenersAttached) {
             this.globalListenersAttached = true;
-            EventBus.subscribe(Events.AUTH_STATE_CHANGED, (user) => {
+            this.authUnsub = EventBus.subscribe(Events.AUTH_STATE_CHANGED, (user) => {
                 if (!user) {
                     this.stopPresenceSession(this.courseId, this.userData?.username || this.userData?.uid);
                 }
             });
-            EventBus.subscribe(Events.PLAY_LECTURE, () => {
+            this.playLectureUnsub = EventBus.subscribe(Events.PLAY_LECTURE, () => {
                 // The lesson changed. We can send an immediate heartbeat to reflect the new lesson.
                 this.sendHeartbeat();
             });
@@ -133,17 +133,27 @@ export class PresenceControllerClass {
         });
     }
 
-    claimMasterIfNeeded() {
-        const currentMaster = localStorage.getItem(this.masterKey);
-        const lastHeartbeat = parseInt(localStorage.getItem(this.heartbeatKey) || '0', 10);
-        
-        // If no master, or master hasn't beat in 35 seconds, claim it
-        if (!currentMaster || currentMaster === this.tabId || (Date.now() - lastHeartbeat) > 35000) {
-            localStorage.setItem(this.masterKey, this.tabId);
-            localStorage.setItem(this.heartbeatKey, Date.now().toString());
-            return true;
+    async claimMasterIfNeeded() {
+        const checkAndClaim = () => {
+            const currentMaster = localStorage.getItem(this.masterKey);
+            const lastHeartbeat = parseInt(localStorage.getItem(this.heartbeatKey) || '0', 10);
+            
+            // If no master, or master hasn't beat in 35 seconds, claim it
+            if (!currentMaster || currentMaster === this.tabId || (Date.now() - lastHeartbeat) > 35000) {
+                localStorage.setItem(this.masterKey, this.tabId);
+                localStorage.setItem(this.heartbeatKey, Date.now().toString());
+                return true;
+            }
+            return false;
+        };
+
+        if (navigator.locks) {
+            return await navigator.locks.request(`lock_${this.masterKey}`, async () => {
+                return checkAndClaim();
+            });
+        } else {
+            return checkAndClaim();
         }
-        return false;
     }
 
     isMaster() {
@@ -269,6 +279,16 @@ export class PresenceControllerClass {
             await this.stopPresenceSession(this.courseId, this.userData.uid || this.userData.username);
         }
         
+        if (this.authUnsub) {
+            this.authUnsub();
+            this.authUnsub = null;
+        }
+        if (this.playLectureUnsub) {
+            this.playLectureUnsub();
+            this.playLectureUnsub = null;
+        }
+        this.globalListenersAttached = false;
+
         if (this._beforeUnloadHandler) {
             window.removeEventListener('beforeunload', this._beforeUnloadHandler);
             this._beforeUnloadHandler = null;

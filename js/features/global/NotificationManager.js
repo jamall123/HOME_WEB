@@ -3,6 +3,8 @@
  * Centralized notification system replacing native alerts.
  */
 
+import { eventBus } from '../../core/EventBus.js';
+
 export const NotificationManager = {
     init() {
         // Create container if it doesn't exist
@@ -128,3 +130,10 @@ export const NotificationManager = {
         timeoutId = setTimeout(dismiss, duration);
     }
 };
+
+// Auto-subscribe to EventBus events for decoupled notification requests
+eventBus.subscribe('notification:show', (payload) => {
+    if (payload && payload.message) {
+        NotificationManager.show(payload.message, payload.type || 'info', payload.duration || 3000);
+    }
+});

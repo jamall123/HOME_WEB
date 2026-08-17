@@ -28,15 +28,18 @@ export class ProgressManagerClass {
             StudentProgressUI.init(this.engine);
         }
 
-        eventBus.subscribe(Events.PLAY_LECTURE, (lesson) => {
+        this.unsubs = [];
+        this.unsubs.push(eventBus.subscribe(Events.PLAY_LECTURE, (lesson) => {
             ProgressController.logLessonView(lesson.id);
-        });
-        eventBus.subscribe(Events.LESSON_ENDED, () => {
+        }));
+        this.unsubs.push(eventBus.subscribe(Events.LESSON_ENDED, () => {
             ProgressController.syncPendingProgress();
-        });
-        eventBus.subscribe(Events.DESTROY_ROOM_SESSION, () => {
-            this.destroy();
-        });
+        }));
+        this.unsubs.push(eventBus.subscribe(Events.DESTROY_ROOM_SESSION, (payload) => {
+            if (!payload || !payload.isSwitchingLesson) {
+                this.destroy();
+            }
+        }));
     }
 
     startActivityTracking() {
@@ -49,6 +52,10 @@ export class ProgressManagerClass {
 
     destroy() {
         if (this.activityTimer) clearInterval(this.activityTimer);
+        if (this.unsubs) {
+            this.unsubs.forEach(unsub => unsub());
+            this.unsubs = [];
+        }
     }
 }
 export const ProgressManager = new ProgressManagerClass();

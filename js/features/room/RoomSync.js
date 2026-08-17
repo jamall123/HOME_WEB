@@ -5,10 +5,8 @@
 import { RoomRepository } from '../../repositories/RoomRepository.js';
 import { ChatRepository } from '../../repositories/ChatRepository.js';
 import { PresenceRepository } from '../../repositories/PresenceRepository.js';
-import { TeachingRenderer } from '../../features/room/TeachingRenderer.js';
 import { NotificationManager } from '../../features/global/NotificationManager.js';
 import { SessionManager } from '../../core/SessionManager.js';
-import { CurriculumController } from '../curriculum/index.js';
 import { eventBus, Events } from '../../core/EventBus.js';
 
 export class RoomSync {
@@ -54,7 +52,8 @@ export class RoomSync {
                 this.roomState.updateState({
                     room: {
                         mode: data.mode || 'video',
-                        isLive: (data.metadata && data.metadata.isLive) || data.isLive || false
+                        isLive: (data.metadata && data.metadata.isLive) || data.isLive || false,
+                        lessonId: data.lessonId || null
                     },
                     presentation: {
                         videoUrl: (data.metadata && data.metadata.videoUrl) || data.videoUrl,
@@ -79,13 +78,6 @@ export class RoomSync {
                     NotificationManager.showBrowserNotification('بدأ البث المباشر', { body: 'المدرب متصل الآن، انضم للمشاهدة!' });
                 }
                 this._wasLive = this.roomState.state.room.isLive;
-
-                // Force student Curriculum to match instructor's active lesson
-                if (!this.isInstructor && data.lessonId) {
-                    if (data.lessonId !== CurriculumController.cache?.currentLessonId) {
-                        CurriculumController.selectLesson(data.lessonId);
-                    }
-                }
             }
         });
         // 2. Channel Messages Sync (Now handled dynamically via EventBus)
@@ -99,9 +91,9 @@ export class RoomSync {
                 this.subscribeToChannelMessages(lesson.id);
             }
         });
-        // Handle initial load if active lesson already set
-        if (CurriculumController.cache?.currentLessonId) {
-            this.subscribeToChannelMessages(CurriculumController.cache.currentLessonId);
+        // Handle initial load if active lesson already set (Note: CurriculumController cache access removed to respect SRP, relying on EventBus or initial state)
+        if (this.lessonId !== 'global') {
+            this.subscribeToChannelMessages(this.lessonId);
         }
 
         // 3. Real-time Online Users Count
@@ -146,7 +138,7 @@ export class RoomSync {
             this.listeners.channel(); // Unsubscribe from previous
         }
 
-        TeachingRenderer.clearChannelMessages();
+        this.roomState.updateState({ chat: { clearMessages: Date.now() } });
 
         this.listeners.channel = ChatRepository.onCourseChannelMessagesSnapshot(this.courseId, lessonId, docChanges => {
             if (!SessionManager.isValidSession(this.sessionToken)) return;
@@ -155,7 +147,11 @@ export class RoomSync {
                 if (change.type === 'added' || change.type === 'modified') {
                     const data = change.doc.data();
 
-                    TeachingRenderer.renderChannelMessage(data, change.doc.id);
+                    this.roomState.updateState({
+                        chat: {
+                            latestMessage: { data, docId: change.doc.id, timestamp: Date.now() }
+                        }
+                    });
                     
                     // Send notification for new messages if the tab is not in focus
                     if (change.type === 'added' && Date.now() - data.timestamp < 10000 && !document.hasFocus() && !this.isInstructor) {
@@ -172,6 +168,15 @@ export class RoomSync {
                 }
             });
         });
+    }
+
+    resetForLesson() {
+        for (const key in this.listeners) {
+            if (key !== 'eventPlayLecture' && typeof this.listeners[key] === 'function') {
+                this.listeners[key]();
+                delete this.listeners[key];
+            }
+        }
     }
 
     destroy() {

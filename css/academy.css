@@ -1092,6 +1092,41 @@
 }
 
 /* ============================================================
+   Utility: Visibility Helpers
+   ============================================================ */
+
+/* Show only on screens ≤ 1024px (mobile/tablet) */
+.d-lg-none {
+    display: none !important;
+}
+@media (max-width: 1024px) {
+    .d-lg-none {
+        display: inline-flex !important;
+    }
+}
+
+/* ============================================================
+   Mobile: Improved panel transitions
+   ============================================================ */
+@media (max-width: 1024px) {
+    /* Make panel-curriculum slides from RIGHT smoothly */
+    .panel-curriculum {
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    /* Make panel-chat slides from LEFT smoothly */
+    .panel-chat {
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+
+    /* Active toggle button feedback */
+    .room-header-btn.active {
+        background: var(--primary-color) !important;
+        color: white !important;
+        border-color: var(--primary-light) !important;
+    }
+}
+
+/* ============================================================
    Mobile: Compact Room Header (≤ 640px)
    ============================================================ */
 @media (max-width: 640px) {

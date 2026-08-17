@@ -17,6 +17,10 @@ export const CurriculumService = {
         return CurriculumRepository.subscribeToLessons(sectionId, callback);
     },
 
+    subscribeToLessonsBatch(sectionIds, callback) {
+        return CurriculumRepository.subscribeToLessonsBatch(sectionIds, callback);
+    },
+
     async reorderSections(items) {
         await CurriculumRepository.reorderItems(items, 'curriculum');
     },

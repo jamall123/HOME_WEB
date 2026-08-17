@@ -152,11 +152,11 @@
                 <p class="text-muted" style="text-align: center; margin-bottom: 1.5rem;">يرجى إدخال البريد الإلكتروني وكلمة المرور الخاصة بك.</p>
                 <div class="form-group">
                     <label>اسم المستخدم أو البريد الإلكتروني</label>
-                    <input type="text" id="unified-email" class="form-input" dir="ltr" placeholder="مثال: user123 أو student@jhome.com">
+                    <input type="text" id="unified-email" class="form-input" dir="ltr" placeholder="مثال: user123 أو student@jhome.com" autocomplete="new-password">
                 </div>
                 <div class="form-group">
                     <label>كلمة المرور</label>
-                    <input type="password" id="unified-pass" class="form-input" dir="ltr">
+                    <input type="password" id="unified-pass" class="form-input" dir="ltr" autocomplete="new-password">
                 </div>
                 <button id="login-submit-btn" class="btn btn-primary" style="width: 100%;" onclick="handleLoginClick(this)"><i class="fas fa-sign-in-alt" style="margin-left: 8px;"></i> تسجيل الدخول للغرفة</button>
             </div>
@@ -410,10 +410,10 @@
                     <!-- Rendered by ChatUI.js -->
                 </div>
 
-                <div style="padding: 1rem; border-top: 1px solid var(--room-border); background: rgba(0,0,0,0.2);">
-                    <form id="chat-input-form" style="display: flex; gap: 0.5rem; background: var(--room-bg); border: 1px solid var(--room-border); border-radius: var(--radius-pill); padding: 0.4rem; transition: border-color 0.2s;">
-                        <input id="chat-input-field" type="text" placeholder="اكتب رسالتك..." style="flex: 1; background: transparent; border: none; color: white; padding: 0 1rem; outline: none; font-family: var(--font-ar);" autocomplete="off" required>
-                        <button type="submit" id="chat-send-btn" style="background: var(--primary-color); border: none; color: white; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.2s;">
+                <div style="padding: 1rem; border-top: 1px solid var(--room-border); background: rgba(0,0,0,0.2); user-select: none; -webkit-user-select: none;">
+                    <form id="chat-input-form" onsubmit="event.preventDefault(); window.sendChatMessage();" style="display: flex; gap: 0.5rem; background: var(--room-bg); border: 1px solid var(--room-border); border-radius: var(--radius-pill); padding: 0.4rem; transition: border-color 0.2s;">
+                        <input id="chat-input-field" type="text" placeholder="اكتب هنا للدردشة..." style="flex: 1; background: transparent; border: none; color: white; padding: 0 1rem; outline: none; font-family: var(--font-ar); user-select: text; -webkit-user-select: text;" autocomplete="new-password" required>
+                        <button type="button" onclick="window.sendChatMessage();" id="chat-send-btn" style="background: var(--primary-color); border: none; color: white; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.2s;">
                             <i class="fas fa-paper-plane" style="transform: translateX(-1px);"></i>
                         </button>
                     </form>
@@ -541,27 +541,45 @@
         const urlParams = new URLSearchParams(window.location.search);
         const courseId = urlParams.get('id');
 
-        // Check auth state to init RoomEngine
+        // roomInitialized: once true, we NEVER show the gate again from auth events.
+        // Token refresh, typing events, and Cloud Function calls can all briefly
+        // change auth state — we must NOT kick the user out for any of these.
+        let roomInitialized = false;
+
         EventBus.subscribe(Events.AUTH_STATE_CHANGED, async (user) => {
             const gate = document.getElementById('room-entry-gate');
-            if (user && courseId) {
-                // Prevent cross-course access: legacy course-credential accounts
-                // carry a `courseId` custom claim scoping them to a single course.
-                try {
-                    const { claims } = await user.getIdTokenResult();
-                    if (claims.courseId && claims.courseId !== courseId) {
-                        await AuthController.logout();
-                        NotificationManager.show('عذراً، هذا الحساب غير مصرح له بدخول هذه الدورة.', 'error');
-                        return;
-                    }
-                } catch (err) {
-                    console.error('Failed to verify course access claim:', err);
-                }
 
-                if (gate) gate.classList.remove('active');
-                RoomEngine.init(courseId);
+            if (user && courseId) {
+                // ── Room is not yet initialized: first-time entry ──
+                if (!roomInitialized) {
+                    // Cross-course access check (one-time only, never again)
+                    try {
+                        const { claims } = await user.getIdTokenResult();
+                        if (claims.courseId && claims.courseId !== courseId) {
+                            await AuthController.logout();
+                            NotificationManager.show('عذراً، هذا الحساب غير مصرح له بدخول هذه الدورة.', 'error');
+                            return;
+                        }
+                    } catch (err) {
+                        // Ignore — let the user in if claims check fails
+                        console.warn('[Auth] Could not verify course claim, allowing entry:', err.message);
+                    }
+
+                    if (gate) gate.classList.remove('active');
+                    roomInitialized = true;
+                    RoomEngine.init(courseId);
+                }
+                // ── Room already initialized: user is inside — do nothing ──
+                // Any AUTH_STATE_CHANGED event after init is ignored (token refresh etc.)
+
             } else {
-                if (gate) gate.classList.add('active');
+                // ── user is null ──
+                if (!roomInitialized) {
+                    // Room never started: show gate so user can login
+                    if (gate) gate.classList.add('active');
+                }
+                // If room WAS initialized, ignore the null event completely.
+                // The user stays in the room until they explicitly navigate away.
             }
         });
 
@@ -613,6 +631,84 @@
                     }
                 });
             });
+        });
+    </script>
+    <script>
+        // ============================================================
+        // MOBILE PANELS — Standalone (No Module Dependencies)
+        // Works immediately on DOMContentLoaded, always.
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', function () {
+            var panelCurriculum = document.getElementById('panel-curriculum');
+            var panelChat       = document.getElementById('panel-chat');
+            var btnCurriculum   = document.getElementById('nav-toggle-curriculum');
+            var btnChat         = document.getElementById('nav-toggle-chat');
+
+            // Create backdrop overlay
+            var overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,0.6);opacity:0;pointer-events:none;transition:opacity 0.25s ease;';
+            document.body.appendChild(overlay);
+
+            function isMobile() { return window.innerWidth <= 1024; }
+
+            function closeAll() {
+                if (panelCurriculum) panelCurriculum.classList.remove('active-mobile');
+                if (panelChat)       panelChat.classList.remove('active-mobile');
+                if (btnCurriculum)   btnCurriculum.classList.remove('active');
+                if (btnChat)         btnChat.classList.remove('active');
+                overlay.style.opacity = '0';
+                overlay.style.pointerEvents = 'none';
+            }
+
+            function openCurriculum() {
+                closeAll();
+                if (panelCurriculum) panelCurriculum.classList.add('active-mobile');
+                if (btnCurriculum)   btnCurriculum.classList.add('active');
+                overlay.style.opacity = '1';
+                overlay.style.pointerEvents = 'auto';
+            }
+
+            function openChat() {
+                closeAll();
+                if (panelChat) panelChat.classList.add('active-mobile');
+                if (btnChat)   btnChat.classList.add('active');
+                overlay.style.opacity = '1';
+                overlay.style.pointerEvents = 'auto';
+            }
+
+            if (btnCurriculum) {
+                btnCurriculum.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    if (!isMobile()) return;
+                    if (panelCurriculum && panelCurriculum.classList.contains('active-mobile')) {
+                        closeAll();
+                    } else {
+                        openCurriculum();
+                    }
+                });
+            }
+
+            if (btnChat) {
+                btnChat.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    if (!isMobile()) return;
+                    if (panelChat && panelChat.classList.contains('active-mobile')) {
+                        closeAll();
+                    } else {
+                        openChat();
+                    }
+                });
+            }
+
+            overlay.addEventListener('click', closeAll);
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') closeAll();
+            });
+
+            // Prevent taps inside panels from closing overlay
+            if (panelCurriculum) panelCurriculum.addEventListener('click', function (e) { e.stopPropagation(); });
+            if (panelChat)       panelChat.addEventListener('click', function (e) { e.stopPropagation(); });
         });
     </script>
 </body>

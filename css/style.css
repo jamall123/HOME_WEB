@@ -405,3 +405,14 @@ footer {
 .fallback-cover-logo span:last-child {
   color: #ffffff;
 }
+
+body, html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+}
+input, textarea, div.message-text {
+    -webkit-user-select: auto;
+    user-select: auto;
+}
+

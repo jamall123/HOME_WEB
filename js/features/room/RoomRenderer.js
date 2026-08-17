@@ -4,7 +4,6 @@
  */
 import { TeachingRenderer } from '../../features/room/TeachingRenderer.js';
 import { WorkspaceUI } from '../../features/global/WorkspaceUI.js';
-import { MediaEngine } from '../../features/media/MediaEngine.js';
 import { NotificationManager } from '../../features/global/NotificationManager.js';
 
 export class RoomRenderer {
@@ -122,24 +121,15 @@ export class RoomRenderer {
                 TeachingRenderer.renderSlidesLayout(state.presentation.slides, state.presentation.layout);
             }
 
-            // Agora Student Subscriptions
-            if (state.room.mode === 'live' && !this.isInstructor) {
-                MediaEngine.joinLiveWebRTC(this.courseId);
-            } else if (state.room.mode === 'slides' && state.presentation.audioStream && !this.isInstructor) {
-                MediaEngine.joinLiveWebRTC(this.courseId); // Subscribes to audio
-            } else if (state.room.mode === 'audio' && state.presentation.audioStream && !this.isInstructor) {
-                MediaEngine.joinLiveWebRTC(this.courseId); // Subscribes to audio
-            } else if (prevState) {
-                const wasLiveOrAudio = (prevState.room.mode === 'live') || 
-                                       (prevState.room.mode === 'slides' && prevState.presentation.audioStream) ||
-                                       (prevState.room.mode === 'audio' && prevState.presentation.audioStream);
-                const isLiveOrAudio = (state.room.mode === 'live') || 
-                                      (state.room.mode === 'slides' && state.presentation.audioStream) ||
-                                      (state.room.mode === 'audio' && state.presentation.audioStream);
-                                      
-                if (wasLiveOrAudio && !isLiveOrAudio && !this.isInstructor) {
-                    MediaEngine.leaveLiveWebRTC();
-                }
+            // Agora Student Subscriptions moved to RoomController to respect SRP
+        }
+
+        if (renderQueue.has('chat')) {
+            if (state.chat.clearMessages > (prevState?.chat?.clearMessages || 0)) {
+                TeachingRenderer.clearChannelMessages();
+            }
+            if (state.chat.latestMessage && (!prevState || state.chat.latestMessage !== prevState.chat.latestMessage)) {
+                TeachingRenderer.renderChannelMessage(state.chat.latestMessage.data, state.chat.latestMessage.docId);
             }
         }
 
@@ -150,7 +140,7 @@ export class RoomRenderer {
                 
                 if (hasMic && !hadMic) {
                     NotificationManager.show('لقد منحك المدرب صلاحية التحدث!', 'success');
-                    MediaEngine.startAudioOnlyWebRTC(this.courseId);
+                    // MediaEngine call moved to RoomController
                     
                     const btn = document.getElementById('btn-student-mic');
                     if (btn) {
@@ -160,7 +150,7 @@ export class RoomRenderer {
                     }
                 } else if (!hasMic && hadMic) {
                     NotificationManager.show('تم سحب صلاحية التحدث.', 'info');
-                    MediaEngine.leaveLiveWebRTC();
+                    // MediaEngine call moved to RoomController
                     
                     const btn = document.getElementById('btn-student-mic');
                     if (btn) {

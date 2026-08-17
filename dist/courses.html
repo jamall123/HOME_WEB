@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="/favicon.png">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script type="module" crossorigin src="/assets/courses-YiJLGKn3.js"></script>
+  <script type="module" crossorigin src="/assets/courses-Bdw8T6gR.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-CWIbYaaI.js">
   <link rel="modulepreload" crossorigin href="/assets/firebase-config-O9dhgEJX.js">
   <link rel="modulepreload" crossorigin href="/assets/animations-BlPka5LK.js">
@@ -27,8 +27,8 @@
   <link rel="modulepreload" crossorigin href="/assets/GlobalController-Db0Zs_Ce.js">
   <link rel="modulepreload" crossorigin href="/assets/UserRepository-CCDD1xTO.js">
   <link rel="modulepreload" crossorigin href="/assets/enrollment-C9yuoU9u.js">
-  <link rel="stylesheet" crossorigin href="/assets/courseRoom-LkQZF54w.css">
-  <link rel="stylesheet" crossorigin href="/assets/sudanFree-CgE2LGLP.css">
+  <link rel="stylesheet" crossorigin href="/assets/courseRoom-BAABH9uW.css">
+  <link rel="stylesheet" crossorigin href="/assets/sudanFree-DI3Knei_.css">
 </head>
 <body>
 
@@ -215,15 +215,15 @@
                     <p class="text-muted" id="enrollment-course-title">كورس الذكاء الاصطناعي</p>
                 </div>
                 <div class="modal-details-container form-container">
-                    <form id="enrollment-form" novalidate>
+                    <form id="enrollment-form" novalidate onsubmit="event.preventDefault();">
                         <div class="form-group">
                             <label>الاسم الثلاثي <span class="text-danger">*</span></label>
-                            <input type="text" id="reg-name" required placeholder="أدخل اسمك الثلاثي (بدون أرقام)" class="form-input">
+                            <input type="text" id="reg-name" required placeholder="أدخل اسمك الثلاثي (بدون أرقام)" class="form-input" autocomplete="new-password">
                             <span class="error-msg" id="err-name" style="color: var(--danger-color); font-size: 0.8rem; display: none;">الرجاء إدخال اسم صحيح</span>
                         </div>
                         <div class="form-group">
                             <label>البريد الإلكتروني <span class="text-muted" style="font-size: 0.8rem;">(اختياري)</span></label>
-                            <input type="email" id="reg-email" placeholder="example@mail.com" class="form-input" dir="ltr" style="text-align: right;">
+                            <input type="email" id="reg-email" placeholder="example@mail.com" class="form-input" dir="ltr" style="text-align: right;" autocomplete="new-password">
                             <span class="error-msg" id="err-email" style="color: var(--danger-color); font-size: 0.8rem; display: none;">الرجاء إدخال بريد إلكتروني صحيح</span>
                         </div>
                         <div class="form-row">

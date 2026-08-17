@@ -23,7 +23,9 @@ export class RoomState {
                 isOffline: false
             },
             chat: {
-                unreadCount: 0
+                unreadCount: 0,
+                latestMessage: null,
+                clearMessages: Date.now()
             },
             layout: {
                 activeTab: 'overview',
@@ -42,6 +44,7 @@ export class RoomState {
         
         // Observers
         this.onRenderScheduled = null;
+        this.onStateChanged = null;
     }
 
     /**
@@ -62,6 +65,10 @@ export class RoomState {
         this.state = newState;
 
         Object.keys(changes).forEach(key => this.renderQueue.add(key));
+
+        if (this.onStateChanged) {
+            this.onStateChanged(changes, this.state, this.prevState);
+        }
 
         if (this.onRenderScheduled) {
             this.onRenderScheduled();

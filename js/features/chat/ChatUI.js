@@ -1,5 +1,6 @@
 import { ChatController } from './ChatController.js';
 import { PermissionManager } from '../../core/PermissionManager.js';
+import { NotificationManager } from '../global/NotificationManager.js';
 
 /**
  * ChatUI.js
@@ -45,26 +46,47 @@ class ChatUIClass {
     }
 
     attachListeners() {
-        if (!this.elements.form) return;
+        const form = document.getElementById('chat-input-form');
+        const sendBtn = document.getElementById('chat-send-btn');
+        const inputField = document.getElementById('chat-input-field');
         
-        this.elements.form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            if (!this.elements.input) return;
-            const text = this.elements.input.value.trim();
+        if (!form) return;
+        
+        const handleSend = async (e) => {
+            if (e) e.preventDefault();
+            const input = document.getElementById('chat-input-field');
+            if (!input) return;
+            const text = input.value.trim();
             if (!text) return;
-            
-            this.elements.input.value = '';
-            ChatController.sendMessage(text);
-        });
 
-        if (this.elements.input) {
-            this.elements.input.addEventListener('input', () => {
+            input.value = '';
+            try {
+                ChatController.sendMessage(text);
+            } catch (err) {
+                console.error("[ChatUI] Failed to send message:", err);
+                NotificationManager.show('ChatUI Error: ' + err.message, 'error');
+            }
+        };
+
+        window.sendChatMessage = handleSend;
+
+        form.addEventListener('submit', handleSend);
+        
+        if (sendBtn) {
+            sendBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                handleSend();
+            });
+        }
+
+        if (inputField) {
+            inputField.addEventListener('input', () => {
                 ChatController.handleTyping();
             });
-            this.elements.input.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+            inputField.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
                     e.preventDefault();
-                    this.elements.form.dispatchEvent(new Event('submit'));
+                    handleSend();
                 }
             });
         }

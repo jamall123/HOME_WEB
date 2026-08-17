@@ -12,6 +12,7 @@
       "collectionGroup": "course_chats",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "courseId", "order": "ASCENDING" },
         { "fieldPath": "lessonId", "order": "ASCENDING" },
         { "fieldPath": "channel", "order": "ASCENDING" },
         { "fieldPath": "timestamp", "order": "DESCENDING" }

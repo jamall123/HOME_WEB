@@ -40,9 +40,55 @@ class RoomControllerClass {
         this.isInstructor = false;
 
         this.roomState = new RoomState();
+        this.roomState.onStateChanged = this.handleStateChange.bind(this);
         this.roomRenderer = new RoomRenderer(this.roomState);
         this.roomEvents = new RoomEvents(this.roomState);
         this.roomSync = new RoomSync(this.roomState);
+    }
+
+    handleStateChange(changes, state, prevState) {
+        // 1. Handle Lesson Change (Student sync to instructor)
+        if (changes['room'] && state.room.lessonId && !this.isInstructor) {
+            if (state.room.lessonId !== CurriculumController.cache?.currentLessonId) {
+                CurriculumController.selectLesson(state.room.lessonId);
+            }
+        }
+
+        // 2. Handle Agora Live/Audio Subscriptions
+        if (changes['room'] || changes['presentation']) {
+            if (state.room.mode === 'live' && !this.isInstructor) {
+                MediaEngine.joinLiveWebRTC(this.courseId);
+            } else if (state.room.mode === 'slides' && state.presentation.audioStream && !this.isInstructor) {
+                MediaEngine.joinLiveWebRTC(this.courseId);
+            } else if (state.room.mode === 'audio' && state.presentation.audioStream && !this.isInstructor) {
+                MediaEngine.joinLiveWebRTC(this.courseId);
+            } else if (prevState) {
+                const wasLiveOrAudio = (prevState.room.mode === 'live') || 
+                                       (prevState.room.mode === 'slides' && prevState.presentation.audioStream) ||
+                                       (prevState.room.mode === 'audio' && prevState.presentation.audioStream);
+                const isLiveOrAudio = (state.room.mode === 'live') || 
+                                      (state.room.mode === 'slides' && state.presentation.audioStream) ||
+                                      (state.room.mode === 'audio' && state.presentation.audioStream);
+                                      
+                if (wasLiveOrAudio && !isLiveOrAudio && !this.isInstructor) {
+                    MediaEngine.leaveLiveWebRTC();
+                }
+            }
+        }
+
+        // 3. Handle Mic Permissions (Student side)
+        if (changes['permissions']) {
+            if (!this.isInstructor && this.currentUser) {
+                const hasMic = state.permissions.micPermissions && state.permissions.micPermissions[this.currentUser.uid];
+                const hadMic = prevState && prevState.permissions.micPermissions && prevState.permissions.micPermissions[this.currentUser.uid];
+                
+                if (hasMic && !hadMic) {
+                    MediaEngine.startAudioOnlyWebRTC(this.courseId);
+                } else if (!hasMic && hadMic) {
+                    MediaEngine.leaveLiveWebRTC();
+                }
+            }
+        }
     }
 
     // Facade accessors for legacy support
@@ -205,12 +251,42 @@ class RoomControllerClass {
     }
 
     async checkUserRole() {
+        // 1. Fallback: Check if email matches known admin emails FIRST
+        //    This forces auto-creation of an admin profile so the system doesn't lock out admins
+        //    after a database reset, even if local auth claims say otherwise.
+        if (this.currentUser) {
+            const adminEmails = [
+                'jamal@home20.com', 'admin@sudanfree.com',
+                'ja1827082@gmail.com', 'puppeteer@test.com'
+            ];
+            const userEmail = this.currentUser.email || '';
+            const isKnownAdmin = adminEmails.includes(userEmail) || userEmail.endsWith('@jhome.com');
+            if (isKnownAdmin) {
+                const adminProfile = {
+                    uid: this.currentUser.uid,
+                    email: userEmail,
+                    name: this.currentUser.displayName || 'Admin',
+                    fullName: this.currentUser.displayName || 'Admin',
+                    role: 'ADMIN',
+                    createdAt: new Date().toISOString()
+                };
+                try {
+                    await UserRepository.createUserProfile(this.currentUser.uid, adminProfile);
+                    console.info('[RoomController] Auto-provisioned admin profile for:', userEmail);
+                } catch (provisionErr) {
+                    console.warn('[RoomController] Could not auto-provision admin profile', provisionErr);
+                }
+                this.currentUser = { ...this.currentUser, ...adminProfile };
+                return true;
+            }
+        }
+
         if (this.currentUser && this.currentUser.role) {
             return PermissionManager.isTeachingStaff(this.currentUser);
         }
         
         try {
-            // 1. Check Firebase Auth custom claims first (most reliable)
+            // 2. Check Firebase Auth custom claims (most reliable if no DB override)
             if (this.currentUser.getIdTokenResult) {
                 const tokenResult = await this.currentUser.getIdTokenResult();
                 if (tokenResult && tokenResult.claims && tokenResult.claims.role) {
@@ -221,7 +297,7 @@ class RoomControllerClass {
                 }
             }
 
-            // 2. Try to load from Firestore users collection
+            // 3. Try to load from Firestore users collection
             const userData = await UserRepository.getUser(this.currentUser.uid);
             if (userData) {
                 const realName = userData.fullName || userData.fullname || userData.name || userData.studentName || userData.displayName || this.currentUser.displayName;
@@ -250,38 +326,11 @@ class RoomControllerClass {
                 return PermissionManager.isTeachingStaff(userData);
             }
 
-            // 3. Fallback: if no Firestore doc exists but email matches known admin emails,
-            //    auto-create an admin profile so the system doesn't lock out admins
-            //    after a database reset.
-            const adminEmails = [
-                'jamal@home20.com', 'admin@sudanfree.com',
-                'ja1827082@gmail.com', 'puppeteer@test.com'
-            ];
-            const userEmail = this.currentUser.email || '';
-            const isKnownAdmin = adminEmails.includes(userEmail) || userEmail.endsWith('@jhome.com');
-            if (isKnownAdmin) {
-                const adminProfile = {
-                    uid: this.currentUser.uid,
-                    email: userEmail,
-                    name: this.currentUser.displayName || 'Admin',
-                    fullName: this.currentUser.displayName || 'Admin',
-                    role: 'ADMIN',
-                    createdAt: new Date().toISOString()
-                };
-                try {
-                    await UserRepository.createUserProfile(this.currentUser.uid, adminProfile);
-                    console.info('[RoomController] Auto-provisioned admin profile for:', userEmail);
-                } catch (provisionErr) {
-                    console.warn('[RoomController] Could not auto-provision admin profile', provisionErr);
-                }
-                this.currentUser = { ...this.currentUser, ...adminProfile };
-                return true;
-            }
-
-        } catch(e) {
-            console.warn('[RoomController] checkUserRole error:', e);
+            return false;
+        } catch (error) {
+            console.error('[RoomController] checkUserRole failed', error);
+            return false;
         }
-        return false;
     }
 
 
@@ -321,8 +370,29 @@ class RoomControllerClass {
         }
     }
 
-    async destroyRoomSession() {
-        eventBus.emit(Events.DESTROY_ROOM_SESSION);
+    async destroyRoomSession(isSwitchingLesson = false) {
+        eventBus.emit(Events.DESTROY_ROOM_SESSION, { isSwitchingLesson });
+
+        if (isSwitchingLesson) {
+            if (ChatController && typeof ChatController.resetForLesson === 'function') await ChatController.resetForLesson();
+            if (this.roomSync && typeof this.roomSync.resetForLesson === 'function') this.roomSync.resetForLesson();
+            
+            await SessionManager.destroySession();
+            
+            this.roomState.currentLesson = null;
+            this.roomState.currentSession = null;
+            
+            TeachingRenderer.clearChannelMessages();
+            const resourceList = document.getElementById('resources-list');
+            if (resourceList) resourceList.innerHTML = '';
+            
+            // Media Engine teardown only for the lesson switch
+            if (MediaEngine) {
+                if (typeof MediaEngine.stopLiveWebRTC === 'function') await MediaEngine.stopLiveWebRTC(this.courseId);
+                if (typeof MediaEngine.leaveLiveWebRTC === 'function') await MediaEngine.leaveLiveWebRTC();
+            }
+            return;
+        }
 
         // Safe teardown of lesson-specific controllers (if they implement destroy)
         if (ChatController && typeof ChatController.destroy === 'function') await ChatController.destroy();

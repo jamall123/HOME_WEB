@@ -3,6 +3,16 @@
  * @purpose Business logic for Presence and Session management.
  */
 import { PresenceRepository } from '../../repositories/PresenceRepository.js';
+import { Constants } from '../../core/Constants.js';
+import { FirestorePresenceProvider } from './providers/FirestorePresenceProvider.js';
+import { RTDBPresenceProvider } from './providers/RTDBPresenceProvider.js';
+
+if (!PresenceRepository.provider) {
+    const provider = Constants.FEATURE_FLAGS?.USE_RTDB_PRESENCE 
+        ? new RTDBPresenceProvider() 
+        : new FirestorePresenceProvider();
+    PresenceRepository.setProvider(provider);
+}
 
 export class PresenceServiceClass {
     /**
