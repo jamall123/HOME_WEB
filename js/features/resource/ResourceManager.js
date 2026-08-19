@@ -124,6 +124,14 @@ export class ResourceManagerClass {
         const clickContainer = document.getElementById('panel-curriculum') || document;
         clickContainer.addEventListener('click', (e) => {
             const btn = e.target.closest('#inst-resource-upload-btn');
+            if (btn) {
+                if (ResourceController.engine?.state?.permissions?.isReadOnly) {
+                    if (window.NotificationManager) {
+                        window.NotificationManager.show('لا يمكن رفع ملفات للدروس المنتهية.', 'warning');
+                    }
+                    return;
+                }
+            }
             if (!btn) return;
             
             console.log('[ResourceManager] Upload button clicked! Selected files length:', this.selectedFiles.length);

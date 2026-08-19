@@ -145,6 +145,12 @@ class ChatControllerClass {
     }
 
     async sendMessage(text, replyToId = null) {
+        if (this.engine?.state?.permissions?.isReadOnly) {
+            import('../global/NotificationManager.js').then(({ NotificationManager }) => {
+                NotificationManager.show('لا يمكن إرسال رسائل في الدروس المنتهية.', 'warning');
+            });
+            return;
+        }
         if (this.isSending) return;
         this.isSending = true;
 

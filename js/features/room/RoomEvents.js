@@ -45,9 +45,12 @@ export class RoomEvents {
             if (titleEl) titleEl.textContent = lesson.title || 'درس بدون عنوان';
             if (descEl) descEl.textContent = lesson.description || 'لا يوجد وصف متاح لهذا الدرس.';
             
+            const isCompleted = lesson.status === 'Completed' || lesson.status === 'completed';
+
             this.roomState.updateState({
                 room: { mode: mode },
-                presentation: { videoUrl: lesson.contentUrl || lesson.url, activeLessonId: lesson.id }
+                presentation: { videoUrl: lesson.contentUrl || lesson.url, activeLessonId: lesson.id },
+                permissions: { isReadOnly: isCompleted }
             });
 
             // If instructor: broadcast lessonId to active_sessions so students auto-sync their curriculum
@@ -127,6 +130,10 @@ export class RoomEvents {
         const studentMicBtn = document.getElementById('btn-student-mic');
         if (studentMicBtn && !this.isInstructor) {
             studentMicBtn.addEventListener('click', async () => {
+                if (this.roomState.state.permissions.isReadOnly) {
+                    NotificationManager.show('لا يمكن طلب التحدث في الدروس المنتهية.', 'warning');
+                    return;
+                }
                 const isRequesting = studentMicBtn.classList.contains('requesting');
 
                 if (isRequesting) {

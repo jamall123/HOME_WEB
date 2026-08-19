@@ -756,6 +756,10 @@ export class InstructorUIClass {
 
             // Agora live (from Video workspace sub-tab)
             startAgoraLive: async () => {
+                if (this.controller.engine?.state?.permissions?.isReadOnly) {
+                    NotificationManager.show('لا يمكن بدء البث المباشر لدرس منتهي.', 'warning');
+                    return;
+                }
                 const ok = await RoomConfirmDialog.show({
                     icon: '📡', title: 'بدء البث الحي',
                     body: 'سيتم بدء البث الحي للطلاب. \n\n⚠️ يرجى عدم إغلاق المتصفح أو التبويبة فجأة أثناء البث حتى لا تفقد التسجيل.\n💡 إذا كانت المحاضرة طويلة جداً (أكثر من ساعتين)، يُفضل إنهاؤها وبدء بث جديد لضمان جودة رفع التسجيل.\n\nهل أنت جاهز لبدء البث؟',
@@ -793,6 +797,10 @@ export class InstructorUIClass {
 
             // Agora live (from dedicated Live workspace)
             startAgoraLiveDedicated: async () => {
+                if (this.controller.engine?.state?.permissions?.isReadOnly) {
+                    NotificationManager.show('لا يمكن بدء البث المباشر لدرس منتهي.', 'warning');
+                    return;
+                }
                 const ok = await RoomConfirmDialog.show({
                     icon: '📡', title: 'بدء البث الحي',
                     body: 'سيبدأ البث الحي للطلاب. \n\n⚠️ يرجى عدم إغلاق المتصفح أو التبويبة فجأة أثناء البث حتى لا تفقد التسجيل.\n💡 إذا كانت المحاضرة طويلة جداً (أكثر من ساعتين)، يُفضل إنهاؤها وبدء بث جديد لضمان جودة رفع التسجيل.\n\nهل أنت جاهز لبدء البث؟',

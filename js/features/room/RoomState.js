@@ -34,6 +34,7 @@ export class RoomState {
                 chatOpen: window.innerWidth > 1024
             },
             permissions: {
+                isReadOnly: false,
                 chatLocked: false,
                 resourcesLocked: false,
                 micPermissions: {}

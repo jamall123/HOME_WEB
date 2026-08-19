@@ -144,6 +144,24 @@ class ChatUIClass {
         // Render Messages for Active Channel
         if (!this.elements.container) return;
         
+        // Handle Read-Only Mode Disable UI
+        if (this.elements.input) {
+            const isReadOnly = this.engine?.state?.permissions?.isReadOnly;
+            this.elements.input.disabled = isReadOnly;
+            this.elements.input.placeholder = isReadOnly ? 'الدردشة مغلقة للدروس المنتهية' : 'اكتب رسالتك هنا...';
+            
+            const sendBtn = document.getElementById('chat-send-btn');
+            if (sendBtn) sendBtn.disabled = isReadOnly;
+            
+            if (isReadOnly) {
+                this.elements.input.style.opacity = '0.5';
+                if (sendBtn) sendBtn.style.opacity = '0.5';
+            } else {
+                this.elements.input.style.opacity = '1';
+                if (sendBtn) sendBtn.style.opacity = '1';
+            }
+        }
+
         const messages = state.messages[state.activeChannel] || [];
         let html = '';
         
