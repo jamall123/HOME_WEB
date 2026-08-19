@@ -30,6 +30,41 @@ export const MediaEngine = {
     },
 
     /**
+     * BUG FIX #1: Safe helper to check if this engine is currently publishing.
+     * Checks the correct per-instance property instead of a non-existent root property.
+     */
+    isBroadcasting() {
+        const sessionId = SessionManager.getSessionId();
+        const instance = sessionId ? this.instances[sessionId] : null;
+        return instance ? (instance.isPublishing === true) : false;
+    },
+
+    /**
+     * Requests mic/camera permission via getUserMedia and returns the raw MediaStream.
+     * This is needed for Brave and Firefox which hide devices until permission is granted.
+     * We keep the stream ALIVE (do NOT stop tracks) and pass the tracks to Agora
+     * via createCustomAudioTrack / createCustomVideoTrack.
+     * @param {'audio'|'video'|'both'} type
+     * @returns {Promise<MediaStream|null>}
+     */
+    async _requestMediaPermission(type) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error("NOT_SUPPORTED");
+        }
+        try {
+            const constraints = {
+                audio: type === 'audio' || type === 'both',
+                video: type === 'video' || type === 'both'
+            };
+            const stream = await navigator.mediaDevices.getUserMedia(constraints);
+            return stream;
+        } catch (err) {
+            console.warn('[MediaEngine] getUserMedia failed:', err.name, err.message);
+            throw err;
+        }
+    },
+
+    /**
      * Reacts to Agora's per-second network quality report (1 = excellent, 6 = down).
      * Surfaces a lightweight, throttled notice instead of spamming the user.
      */
@@ -53,11 +88,13 @@ export const MediaEngine = {
             await this.startLiveWebRTC();
         });
 
-        eventBus.subscribe(Events.DESTROY_ROOM_SESSION, async () => {
+        eventBus.subscribe(Events.DESTROY_ROOM_SESSION, async (payload) => {
+            // BUG FIX #9: pass courseId from payload so stopLiveWebRTC can upload the recording.
+            const courseId = payload?.courseId || null;
             const sessionId = SessionManager.getSessionId();
             if (sessionId && this.instances[sessionId]) {
                 const instance = this.instances[sessionId];
-                if (typeof this.stopLiveWebRTC === 'function') await this.stopLiveWebRTC();
+                if (typeof this.stopLiveWebRTC === 'function') await this.stopLiveWebRTC(courseId);
                 if (typeof this.leaveLiveWebRTC === 'function') await this.leaveLiveWebRTC();
                 if (instance.agoraClient && typeof instance.agoraClient.removeAllListeners === 'function') {
                     instance.agoraClient.removeAllListeners();
@@ -218,30 +255,6 @@ export const MediaEngine = {
         const startTotalTime = performance.now();
         let camTime = 0, joinTime = 0, publishTime = 0;
 
-        // ── STEP 0: Check camera/mic permissions explicitly ───────────────────────
-        let permStream = null;
-        try {
-            permStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-            // Immediately stop the test stream – we just needed the permission
-            permStream.getTracks().forEach(t => t.stop());
-        } catch (permErr) {
-            instance.isPublishing = false;
-            this.hideLoader();
-            let permMsg = "تعذر الوصول إلى الكاميرا أو الميكروفون.";
-            if (permErr.name === 'NotAllowedError' || permErr.name === 'PermissionDeniedError') {
-                permMsg = "❌ تم رفض صلاحية الوصول للكاميرا/الميكروفون.\n\nيرجى:\n1. النقر على أيقونة القفل في شريط العنوان\n2. السماح للموقع بالوصول للكاميرا والميكروفون\n3. تحديث الصفحة والمحاولة مرة أخرى";
-            } else if (permErr.name === 'NotFoundError') {
-                permMsg = "❌ لم يتم العثور على كاميرا أو ميكروفون. تأكد من توصيل الجهاز.";
-            } else if (permErr.name === 'NotReadableError') {
-                permMsg = "❌ الكاميرا/الميكروفون مستخدمة من تطبيق آخر. أغلقها وحاول مرة أخرى.";
-            } else {
-                permMsg = `❌ خطأ في الصلاحيات: ${permErr.name} - ${permErr.message}`;
-            }
-            this.showError(permMsg);
-            alert(permMsg);
-            return;
-        }
-
         try {
             // ── STEP 1: Fetch Agora Token ─────────────────────────────────────────
             let tokenData;
@@ -249,17 +262,11 @@ export const MediaEngine = {
             try {
                 tokenData = await MediaRepository.generateAgoraToken({ channelName: courseId, role: 'publisher', uid: localUid });
             } catch (tokenErr) {
-                throw new Error(`فشل في الحصول على رمز البث [STEP-TOKEN]: ${tokenErr.message}`);
+                throw new Error(`فشل في جلب التوكن [STEP-TOKEN]: ${tokenErr.message}`);
             }
             
+            const { token, channel, uid } = tokenData;
             const APP_ID = tokenData.appId;
-            const token = tokenData.token;
-            const channel = tokenData.channel;
-            const uid = tokenData.uid;
-
-            if (!APP_ID || !token || !channel) {
-                throw new Error(`بيانات البث غير مكتملة [STEP-TOKEN-DATA]: appId=${APP_ID}, channel=${channel}, token=${!!token}`);
-            }
 
             // ── STEP 2: Create Agora Client ───────────────────────────────────────
             let client;
@@ -270,7 +277,68 @@ export const MediaEngine = {
                 throw new Error(`فشل في إنشاء عميل Agora [STEP-CLIENT]: ${clientErr.message}`);
             }
 
-            // ── STEP 3: Join Channel ──────────────────────────────────────────────
+            // ── STEP 3: Get mic+camera permission first, then create Agora tracks ──
+            // In Brave/Firefox, devices are hidden until permission is granted.
+            let rawStream = null;
+            try {
+                rawStream = await this._requestMediaPermission('both');
+            } catch (err) {
+                console.warn('[MediaEngine] Failed both, trying audio only:', err);
+                try {
+                    rawStream = await this._requestMediaPermission('audio');
+                } catch (audioErr) {
+                    console.error('[MediaEngine] Audio fallback failed too:', audioErr);
+                    if (audioErr.message === "NOT_SUPPORTED") {
+                         NotificationManager.show("المتصفح لا يدعم الوصول للميكروفون أو الموقع ليس آمناً (HTTPS).", "error");
+                    } else if (audioErr.name === 'NotAllowedError') {
+                         NotificationManager.show("تم رفض الصلاحية سابقاً. يجب الضغط على أيقونة القفل 🔒 بجانب الرابط وتفعيل الميكروفون يدوياً.", "error");
+                    } else if (audioErr.name === 'NotFoundError') {
+                         NotificationManager.show("لم يتم العثور على ميكروفون متصل بالجهاز.", "error");
+                    } else {
+                         NotificationManager.show("خطأ في الصلاحيات: " + (audioErr.message || audioErr.name), "error");
+                    }
+                }
+            }
+
+            // Audio Track
+            const rawAudioTrack = rawStream?.getAudioTracks()?.[0] || null;
+            if (rawAudioTrack) {
+                try {
+                    instance.localTracks.audio = window.AgoraRTC.createCustomAudioTrack({
+                        mediaStreamTrack: rawAudioTrack,
+                        encoderConfig: { bitrate: 128, stereo: false }
+                    });
+                } catch (micErr) {
+                    console.warn('[MediaEngine] Failed to create custom audio track:', micErr);
+                    instance.localTracks.audio = null;
+                }
+            } else {
+                console.warn('[MediaEngine] No audio track available from getUserMedia');
+                instance.localTracks.audio = null;
+                NotificationManager.show('يرجى السماح للموقع باستخدام الميكروفون من إعدادات المتصفح (اضغط أيقونة القفل بجانب شريط العنوان)', 'warning');
+            }
+
+            // Video Track
+            const rawVideoTrack = rawStream?.getVideoTracks()?.[0] || null;
+            if (rawVideoTrack) {
+                try {
+                    const startCam = performance.now();
+                    instance.localTracks.video = window.AgoraRTC.createCustomVideoTrack({
+                        mediaStreamTrack: rawVideoTrack,
+                        encoderConfig: '480p_1'
+                    });
+                    camTime = performance.now() - startCam;
+                } catch (camErr) {
+                    console.warn('[MediaEngine] Failed to create custom video track:', camErr);
+                    instance.localTracks.video = null;
+                }
+            } else {
+                console.warn('[MediaEngine] No video track available');
+                instance.localTracks.video = null;
+            }
+
+
+            // ── STEP 4: Join Channel ─────────────────────────────────────────────────
             try {
                 const startJoin = performance.now();
                 await client.join(APP_ID, channel, token, uid);
@@ -279,27 +347,8 @@ export const MediaEngine = {
                 throw new Error(`فشل في الانضمام للقناة [STEP-JOIN]: ${joinErr.message || joinErr.code || JSON.stringify(joinErr)}`);
             }
 
-            // ── STEP 4: Create Audio Track ────────────────────────────────────────
-            try {
-                instance.localTracks.audio = await window.AgoraRTC.createMicrophoneAudioTrack({
-                    AEC: true,
-                    ANS: true,
-                    AGC: true
-                });
-            } catch (micErr) {
-                throw new Error(`فشل في فتح الميكروفون [STEP-MIC]: ${micErr.message || micErr.name}`);
-            }
 
-            // ── STEP 5: Create Video Track ────────────────────────────────────────
-            try {
-                const startCam = performance.now();
-                instance.localTracks.video = await window.AgoraRTC.createCameraVideoTrack({ encoderConfig: '480p_1' });
-                camTime = performance.now() - startCam;
-            } catch (camErr) {
-                throw new Error(`فشل في فتح الكاميرا [STEP-CAM]: ${camErr.message || camErr.name}`);
-            }
-
-            // ── STEP 6: Enable Dual Stream ────────────────────────────────────────
+            // ── STEP 5: Enable Dual Stream ───────────────────────────────────────────
             try {
                 await client.enableDualStream();
                 client.setLowStreamParameter({ width: 160, height: 120, framerate: 10, bitrate: 80 });
@@ -307,17 +356,20 @@ export const MediaEngine = {
                 console.warn('[MediaEngine] Dual stream not available:', dualErr);
             }
 
-            // ── STEP 7: Publish Tracks ────────────────────────────────────────────
+
+            // ── STEP 6: Publish Tracks ────────────────────────────────────────────────
             const tracksToPublish = [instance.localTracks.audio, instance.localTracks.video].filter(Boolean);
             if (tracksToPublish.length === 0) {
-                throw new Error("لم يتم العثور على كاميرا أو ميكروفون [STEP-PUBLISH]");
-            }
-            try {
-                const startPublish = performance.now();
-                await client.publish(tracksToPublish);
-                publishTime = performance.now() - startPublish;
-            } catch (pubErr) {
-                throw new Error(`فشل في نشر البث [STEP-PUBLISH]: ${pubErr.message || pubErr.code || JSON.stringify(pubErr)}`);
+                console.warn("[MediaEngine] لم يتم العثور على كاميرا أو ميكروفون [STEP-PUBLISH]. المتابعة كبث صامت/للمتابعة فقط.");
+                NotificationManager.show("تنبيه: لا يوجد كاميرا أو ميكروفون. البث مستمر كغرفة متابعة فقط.", "warning");
+            } else {
+                try {
+                    const startPublish = performance.now();
+                    await client.publish(tracksToPublish);
+                    publishTime = performance.now() - startPublish;
+                } catch (pubErr) {
+                    throw new Error(`فشل في نشر البث [STEP-PUBLISH]: ${pubErr.message || pubErr.code || JSON.stringify(pubErr)}`);
+                }
             }
 
             // Mark channel as joined
@@ -467,7 +519,33 @@ export const MediaEngine = {
                     }
                 }
                 if (mediaType === "audio") {
-                    user.audioTrack.play();
+                    // BUG FIX #6: Browsers block autoplay without user gesture.
+                    // Try to play; if blocked, inject a visible "tap to hear audio" overlay.
+                    const playAudio = () => {
+                        if (user.audioTrack) {
+                            user.audioTrack.play();
+                        }
+                        const overlay = document.getElementById('agora-autoplay-overlay');
+                        if (overlay) overlay.remove();
+                    };
+                    try {
+                        if (user.audioTrack) {
+                            await user.audioTrack.play();
+                        }
+                    } catch (autoplayErr) {
+                        console.warn('[MediaEngine] Audio autoplay blocked, showing tap overlay:', autoplayErr.message);
+                        // Show a friendly overlay so the student can tap to start audio
+                        const container = document.getElementById('agora-live-container') || document.querySelector('#teaching-renderer');
+                        if (container && !document.getElementById('agora-autoplay-overlay')) {
+                            const overlay = document.createElement('div');
+                            overlay.id = 'agora-autoplay-overlay';
+                            overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.75);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;cursor:pointer;border-radius:inherit;';
+                            overlay.innerHTML = '<i class="fas fa-volume-up" style="font-size:3rem;color:#34d399;margin-bottom:1rem;"></i><p style="color:#fff;font-size:1.1rem;font-weight:600;">اضغط هنا لتشغيل الصوت</p>';
+                            overlay.onclick = playAudio;
+                            container.style.position = 'relative';
+                            container.appendChild(overlay);
+                        }
+                    }
                 }
             });
 
@@ -512,27 +590,6 @@ export const MediaEngine = {
 
         this.showLoader('جاري الاتصال بالبث الصوتي...');
 
-        // Explicit permission check for microphone
-        let permStream = null;
-        try {
-            permStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            permStream.getTracks().forEach(t => t.stop());
-        } catch (permErr) {
-            instance.isPublishing = false;
-            this.hideLoader();
-            let permMsg = "تعذر الوصول إلى الميكروفون.";
-            if (permErr.name === 'NotAllowedError' || permErr.name === 'PermissionDeniedError') {
-                permMsg = "❌ تم رفض صلاحية الوصول للميكروفون.\n\nيرجى السماح بالوصول للميكروفون من إعدادات المتصفح لبدء البث.";
-            } else if (permErr.name === 'NotFoundError') {
-                permMsg = "❌ لم يتم العثور على ميكروفون. تأكد من توصيل الجهاز.";
-            } else if (permErr.name === 'NotReadableError') {
-                permMsg = "❌ الميكروفون مستخدم من تطبيق آخر. أغلقه وحاول مرة أخرى.";
-            }
-            this.showError(permMsg);
-            alert(permMsg);
-            return;
-        }
-        
         try {
             // Fetch dynamic token from Firebase
             let localUid = Math.floor(Math.random() * 100000) + 1;
@@ -545,15 +602,51 @@ export const MediaEngine = {
             
             instance.agoraClient = window.AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
             
+            // ── Create mic track via getUserMedia first (unlocks device in Brave/Firefox) ──
+            let rawStream = null;
+            try {
+                rawStream = await this._requestMediaPermission('audio');
+            } catch (micErr) {
+                instance.isPublishing = false;
+                this.hideLoader();
+                if (micErr.message === "NOT_SUPPORTED") {
+                    NotificationManager.show("المتصفح لا يدعم الوصول للميكروفون أو الموقع ليس آمناً (HTTPS).", "error");
+                } else if (micErr.name === 'NotAllowedError' || micErr.message?.includes('Permission') || micErr.message?.includes('NotAllowed')) {
+                    NotificationManager.show("تم رفض الصلاحية مسبقاً. اضغط على أيقونة القفل 🔒 بجانب شريط العنوان واختر (سماح) للميكروفون.", "error");
+                } else if (micErr.name === 'NotFoundError' || micErr.message?.includes('DEVICE_NOT_FOUND')) {
+                    NotificationManager.show("لم يتم العثور على ميكروفون متصل بالجهاز.", "warning");
+                } else {
+                    NotificationManager.show("تعذر فتح الميكروفون: " + (micErr.message || micErr.name), "error");
+                }
+                return; // Cannot do audio-only mode without a microphone
+            }
+            
+            const rawAudioTrack = rawStream?.getAudioTracks()?.[0] || null;
+
+            if (!rawAudioTrack) {
+                instance.isPublishing = false;
+                this.hideLoader();
+                NotificationManager.show('حدث خطأ غير معروف أثناء قراءة مسار الصوت.', 'error');
+                return;
+            }
+
+            try {
+                instance.localTracks.audio = window.AgoraRTC.createCustomAudioTrack({
+                    mediaStreamTrack: rawAudioTrack,
+                    encoderConfig: { bitrate: 128, stereo: false }
+                });
+            } catch (micErr) {
+                instance.isPublishing = false;
+                this.hideLoader();
+                NotificationManager.show('تعذر فتح الميكروفون: ' + (micErr.message || micErr.name), 'error');
+                return;
+            }
+
+            // ── Join channel after mic is confirmed ready ──
             await instance.agoraClient.join(APP_ID, channel, token, uid);
             instance.joinedChannel = channel;
             
-            // Create only audio track
-            instance.localTracks.audio = await window.AgoraRTC.createMicrophoneAudioTrack({
-                AEC: true,
-                ANS: true,
-                AGC: true
-            });
+            // ── Publish the audio track ──
             await instance.agoraClient.publish([instance.localTracks.audio]);
             
             this.hideLoader();
@@ -583,8 +676,14 @@ export const MediaEngine = {
         }
         instance.joinedChannel = null;
         instance.isPublishing = false;
+        // BUG FIX #8: Remove BOTH the student view div AND the instructor preview div
         const liveDiv = document.getElementById('agora-student-live');
         if (liveDiv) liveDiv.remove();
+        const localLiveDiv = document.getElementById('agora-local-live');
+        if (localLiveDiv) localLiveDiv.remove();
+        // Remove autoplay overlay if present
+        const autoplayOverlay = document.getElementById('agora-autoplay-overlay');
+        if (autoplayOverlay) autoplayOverlay.remove();
     },
 
     async stopLiveWebRTC(courseId) {

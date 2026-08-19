@@ -59,6 +59,22 @@ class CurriculumControllerClass {
         CurriculumProgress.setController(this);
         await CurriculumProgress.init(courseId, user?.uid);
 
+        // Listen for remote or sync lesson changes to keep UI updated
+        import('../../core/EventBus.js').then(({ eventBus, Events }) => {
+            eventBus.subscribe(Events.PLAY_LECTURE, (lesson) => {
+                if (lesson && lesson.id && this.cache.currentLessonId !== lesson.id) {
+                    this.cache.currentLessonId = lesson.id;
+                    
+                    // Update URL silently
+                    const url = new URL(window.location);
+                    url.searchParams.set('lessonId', lesson.id);
+                    window.history.replaceState({ path: url.href }, '', url.href);
+                    
+                    this.notifyUIRender();
+                }
+            });
+        });
+
         await this.loadCurriculum();
     }
 
@@ -90,9 +106,9 @@ class CurriculumControllerClass {
                     this.unsubscribeLessonsBatch = null;
                 }
 
-                // Ensure cache has arrays for all sections
+                // Mark sections as pending load if not already in cache
                 sectionIds.forEach(id => {
-                    if (!this.cache.lessons[id]) this.cache.lessons[id] = [];
+                    if (!this.cache.lessons[id]) this.cache.lessons[id] = null;
                 });
                 
                 // Cleanup old sections from cache
@@ -149,14 +165,27 @@ class CurriculumControllerClass {
     async handleInitialActiveLesson() {
         let totalLessonsCount = 0;
         let activeLesson = null;
+        let requestedLesson = null;
 
         for (const section of this.cache.sections) {
             const lessons = this.cache.lessons[section.id] || [];
             totalLessonsCount += lessons.length;
             
+            if (this.cache.currentLessonId) {
+                 const found = lessons.find(l => l.id === this.cache.currentLessonId);
+                 if (found) requestedLesson = found;
+            }
+
             // Find active (uncompleted) lesson
             const active = lessons.find(l => l.status !== 'Completed' && !CurriculumProgress.progressCache.completedLessons.includes(l.id));
             if (active && !activeLesson) activeLesson = active; // Take first active
+        }
+
+        // If a specific lesson was requested via URL, use it!
+        if (requestedLesson) {
+            this.selectLesson(requestedLesson.id);
+            this.notifyUIRender();
+            return;
         }
 
         // 3. Session-Based Logic: Auto-create an active lesson if none exists
@@ -166,33 +195,37 @@ class CurriculumControllerClass {
             let desc = '';
             
             if (window.RoomPromptDialog) {
+                const isFirstLesson = totalLessonsCount === 0;
                 const res = await window.RoomPromptDialog.show({
-                    title: 'بيانات الدرس الأول',
+                    title: isFirstLesson ? 'بيانات الدرس الأول' : 'بيانات الدرس الجديد',
                     body: 'الرجاء إدخال عنوان ووصف للدرس للبدء',
                     okLabel: 'بدء الدرس'
                 });
-                // If instructor cancelled the dialog, abort lesson creation entirely
-                if (!res) return;
-                if (res.title) {
-                    title = res.title;
-                    desc = res.description || '';
-                } else {
-                    // Dialog was submitted but no title provided — still abort
+                
+                // If instructor cancelled the dialog or no title provided, fallback to last lesson
+                if (!res || !res.title) {
+                    if (totalLessonsCount > 0) {
+                        const lastSection = this.cache.sections[this.cache.sections.length - 1];
+                        const lastLessons = this.cache.lessons[lastSection.id];
+                        if (lastLessons && lastLessons.length > 0) {
+                            this.selectLesson(lastLessons[lastLessons.length - 1].id);
+                        }
+                    }
+                    this.notifyUIRender();
                     return;
                 }
+                
+                title = res.title;
+                desc = res.description || '';
             }
             
             activeLesson = await this.createAutomaticLesson(title, desc, totalLessonsCount + 1);
         }
 
-        if (activeLesson) {
-            // If we have a currentLessonId from URL, try to use it if valid
-            let targetLessonId = activeLesson.id;
-            if (this.cache.currentLessonId) {
-                targetLessonId = this.cache.currentLessonId;
-            }
-            // Auto-select the active lesson
-            this.selectLesson(targetLessonId);
+        // Only auto-select if instructor, or if we have a requested lesson.
+        // Students should wait for RoomSync to dictate the live lesson to avoid race conditions.
+        if (this.isInstructor && activeLesson) {
+            this.selectLesson(activeLesson.id);
         }
         this.notifyUIRender();
     }

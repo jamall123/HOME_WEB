@@ -8,6 +8,7 @@ export interface AuthenticatedContext extends functions.https.CallableContext {
     token: any;
   };
   role: Role;
+  courseId?: string | null;
 }
 
 export class AuthMiddleware {
@@ -19,8 +20,9 @@ export class AuthMiddleware {
 
     // Determine role from custom claims or fallback to GUEST
     const role = (context.auth.token.role as Role) || Role.GUEST;
+    const courseId = context.auth.token.courseId || null;
 
-    return { ...context, auth: context.auth, role } as AuthenticatedContext;
+    return { ...context, auth: context.auth, role, courseId } as AuthenticatedContext;
   }
 
   static requirePermission(permission: Permission) {

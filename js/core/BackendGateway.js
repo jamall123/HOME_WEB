@@ -60,7 +60,11 @@ export class BackendGateway {
         attempt++;
         const isTransient = this.isTransientError(error);
         if (!isTransient || attempt >= retries) {
-          throw this.mapError(error, functionName);
+          const mappedError = this.mapError(error, functionName);
+          import('./ErrorHandler.js').then(({ ErrorHandler }) => {
+              ErrorHandler.handleError(mappedError, `BackendGateway:${functionName}`);
+          }).catch(() => {});
+          throw mappedError;
         }
         // Exponential backoff
         await new Promise(res => setTimeout(res, Math.pow(2, attempt) * 1000));

@@ -11,7 +11,6 @@ class SessionManagerClass {
         this.currentCourseId = null;
         this.currentLessonId = null;
         this.sessionToken = null; // Session Guard token
-        this._listeners = new Set();
     }
 
     /**
@@ -48,25 +47,10 @@ class SessionManagerClass {
         if (!this.currentSessionId) return;
         console.log(`[SessionManager] Destroying Session: ${this.currentSessionId}`);
         
-        // Clear all active firebase listeners for the current session
-        for (const unbind of this._listeners) {
-            if (typeof unbind === 'function') unbind();
-        }
-        this._listeners.clear();
-        
         // Invalidate the session token
         this.sessionToken = null;
         this.currentSessionId = null;
         this.currentLessonId = null;
-    }
-
-    /**
-     * Registers a listener to be destroyed when session ends.
-     */
-    registerListener(unbindFn) {
-        if (typeof unbindFn === 'function') {
-            this._listeners.add(unbindFn);
-        }
     }
 
     /**

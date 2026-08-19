@@ -121,16 +121,33 @@ export class ResourceManagerClass {
             }
         });
 
-        document.addEventListener('click', (e) => {
+        const clickContainer = document.getElementById('panel-curriculum') || document;
+        clickContainer.addEventListener('click', (e) => {
             const btn = e.target.closest('#inst-resource-upload-btn');
             if (!btn) return;
-            if (this.selectedFiles.length === 0) return;
+            
+            console.log('[ResourceManager] Upload button clicked! Selected files length:', this.selectedFiles.length);
+            
+            if (this.selectedFiles.length === 0) {
+                console.warn('[ResourceManager] Aborting upload because no files are selected.');
+                if (window.NotificationManager) {
+                    window.NotificationManager.show('الرجاء اختيار ملف واحد على الأقل قبل الرفع.', 'warning');
+                } else {
+                    alert('الرجاء اختيار ملف واحد على الأقل قبل الرفع.');
+                }
+                return;
+            }
 
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
 
             // Store files for possible retry
-            ResourceController.handleFilesDropped(this.selectedFiles);
+            ResourceController.handleFilesDropped(this.selectedFiles).catch(err => {
+                console.error('[ResourceManager] Upload initiation failed:', err);
+                if (window.NotificationManager) {
+                    window.NotificationManager.show('حدث خطأ أثناء بدء الرفع، راجع وحدة التحكم.', 'error');
+                }
+            });
 
             setTimeout(() => {
                 this.selectedFiles = [];

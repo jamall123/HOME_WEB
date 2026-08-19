@@ -30,7 +30,34 @@ export class RoomSync {
     }
 
     setupFirestoreListeners() {
-        // 1. Room Session Sync
+        // 1. Room Session Sync (Course-level, persists across lessons)
+        this.subscribeToRoomSession();
+
+        // 2. Channel Messages Sync (Now handled dynamically via EventBus)
+        this.subscribeToChannelMessages(null); // Subscribe initially to load messages
+
+        if (this.listeners.eventPlayLecture) {
+            this.listeners.eventPlayLecture();
+        }
+        this.listeners.eventPlayLecture = eventBus.subscribe(Events.PLAY_LECTURE, (lesson) => {
+            if (lesson && lesson.id) {
+                this.lessonId = lesson.id;
+                this.sessionToken = SessionManager.sessionToken;
+                this.subscribeToChannelMessages(lesson.id);
+                this.subscribeToPresence(lesson.id);
+            }
+        });
+
+        // 3. Handle initial load if active lesson already set
+        if (this.lessonId !== 'global') {
+            this.subscribeToChannelMessages(this.lessonId);
+            this.subscribeToPresence(this.lessonId);
+        } else {
+            this.subscribeToPresence(this.lessonId);
+        }
+    }
+
+    subscribeToRoomSession() {
         if (this.listeners.room) {
             this.listeners.room();
             this.listeners.room = null;
@@ -49,22 +76,25 @@ export class RoomSync {
                     return;
                 }
 
+                const meta = data.metadata || {};
+                const pres = this.roomState.state.presentation;
+
                 this.roomState.updateState({
                     room: {
                         mode: data.mode || 'video',
-                        isLive: (data.metadata && data.metadata.isLive) || data.isLive || false,
+                        isLive: meta.isLive !== undefined ? meta.isLive : (data.isLive || false),
                         lessonId: data.lessonId || null
                     },
                     presentation: {
-                        videoUrl: (data.metadata && data.metadata.videoUrl) || data.videoUrl,
-                        status: (data.metadata && data.metadata.status) || 'playing',
-                        timestamp: (data.metadata && data.metadata.timestamp) || 0,
+                        videoUrl: meta.videoUrl !== undefined ? meta.videoUrl : (data.videoUrl !== undefined ? data.videoUrl : pres.videoUrl),
+                        status: meta.status !== undefined ? meta.status : pres.status,
+                        timestamp: meta.timestamp !== undefined ? meta.timestamp : pres.timestamp,
                         updatedAt: data.updatedAt || null,
-                        currentSlideUrl: (data.metadata && data.metadata.currentSlideUrl) || data.currentSlideUrl,
-                        slides: (data.metadata && data.metadata.slides) || [],
-                        layout: (data.metadata && data.metadata.layout) || 'slides-layout-1',
-                        audioStream: (data.metadata && data.metadata.audioStream) || false,
-                        lastChannelMessage: (data.metadata && data.metadata.lastMessage) ? data.metadata.lastMessage : null
+                        currentSlideUrl: meta.currentSlideUrl !== undefined ? meta.currentSlideUrl : (data.currentSlideUrl !== undefined ? data.currentSlideUrl : pres.currentSlideUrl),
+                        slides: meta.slides !== undefined ? meta.slides : pres.slides,
+                        layout: meta.layout !== undefined ? meta.layout : pres.layout,
+                        audioStream: meta.audioStream !== undefined ? meta.audioStream : pres.audioStream,
+                        lastChannelMessage: meta.lastMessage !== undefined ? meta.lastMessage : pres.lastChannelMessage
                     },
                     permissions: {
                         chatLocked: data.permissions ? data.permissions.chatLocked : false,
@@ -80,29 +110,15 @@ export class RoomSync {
                 this._wasLive = this.roomState.state.room.isLive;
             }
         });
-        // 2. Channel Messages Sync (Now handled dynamically via EventBus)
-        this.subscribeToChannelMessages(null); // Subscribe initially to load messages
+    }
 
-        if (this.listeners.eventPlayLecture) {
-            this.listeners.eventPlayLecture();
-        }
-        this.listeners.eventPlayLecture = eventBus.subscribe(Events.PLAY_LECTURE, (lesson) => {
-            if (lesson && lesson.id) {
-                this.subscribeToChannelMessages(lesson.id);
-            }
-        });
-        // Handle initial load if active lesson already set (Note: CurriculumController cache access removed to respect SRP, relying on EventBus or initial state)
-        if (this.lessonId !== 'global') {
-            this.subscribeToChannelMessages(this.lessonId);
-        }
-
-        // 3. Real-time Online Users Count
+    subscribeToPresence(lessonId) {
         if (this.listeners.presence) {
             this.listeners.presence();
             this.listeners.presence = null;
         }
 
-        this.listeners.presence = PresenceRepository.onPresenceSnapshot(this.courseId, this.lessonId, users => {
+        this.listeners.presence = PresenceRepository.onPresenceSnapshot(this.courseId, lessonId, users => {
             if (!SessionManager.isValidSession(this.sessionToken)) return;
 
             // Filter to users with a recent heartbeat (last 90 seconds)
@@ -117,19 +133,9 @@ export class RoomSync {
                 }
             });
 
-            // Update the chat header count
-            const countEl = document.getElementById('chat-online-count');
-            if (countEl) {
-                countEl.innerHTML = `<i class="fas fa-users"></i> ${activeCount}`;
-            }
-
-            // Update the sidebar stats count if exists
-            const sidebarCount = document.getElementById('online-students-count');
-            if (sidebarCount) sidebarCount.textContent = activeCount;
-
-            // Update header "متصل الآن" count
-            const headerCount = document.querySelector('.active-students-count');
-            if (headerCount) headerCount.textContent = activeCount;
+            this.roomState.updateState({
+                room: { onlineCount: activeCount }
+            });
         });
     }
 
@@ -171,11 +177,13 @@ export class RoomSync {
     }
 
     resetForLesson() {
-        for (const key in this.listeners) {
-            if (key !== 'eventPlayLecture' && typeof this.listeners[key] === 'function') {
-                this.listeners[key]();
-                delete this.listeners[key];
-            }
+        if (this.listeners.presence) {
+            this.listeners.presence();
+            this.listeners.presence = null;
+        }
+        if (this.listeners.channel) {
+            this.listeners.channel();
+            this.listeners.channel = null;
         }
     }
 

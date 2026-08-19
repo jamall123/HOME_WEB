@@ -142,7 +142,7 @@ export const WorkspaceUI = {
                 } else {
                     // Desktop: go through state machine
                     const current = this.engine.state.layout.sidebarOpen;
-                    this.engine.updateState({ layout: { sidebarOpen: !current, chatOpen: false } });
+                    this.engine.updateState({ layout: { sidebarOpen: !current, chatOpen: this.engine.state.layout.chatOpen } });
                 }
             });
         }
@@ -160,7 +160,7 @@ export const WorkspaceUI = {
                 } else {
                     // Desktop: go through state machine
                     const current = this.engine.state.layout.chatOpen;
-                    this.engine.updateState({ layout: { chatOpen: !current, sidebarOpen: false } });
+                    this.engine.updateState({ layout: { chatOpen: !current, sidebarOpen: this.engine.state.layout.sidebarOpen } });
                 }
             });
         }
@@ -175,6 +175,13 @@ export const WorkspaceUI = {
         // Prevent clicks inside panels from closing overlay (handled by overlay itself)
         [this.elements.panelCurriculum, this.elements.panelChat].forEach(panel => {
             if (panel) panel.addEventListener('click', e => e.stopPropagation());
+        });
+
+        // Hide mobile overlay when resizing to desktop
+        window.addEventListener('resize', () => {
+            if (!isMobile() && (this._mobileSidebarOpen || this._mobileChatOpen)) {
+                this._closeAllMobilePanels();
+            }
         });
     },
 

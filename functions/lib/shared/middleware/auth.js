@@ -9,7 +9,8 @@ export class AuthMiddleware {
         }
         // Determine role from custom claims or fallback to GUEST
         const role = context.auth.token.role || Role.GUEST;
-        return { ...context, auth: context.auth, role };
+        const courseId = context.auth.token.courseId || null;
+        return { ...context, auth: context.auth, role, courseId };
     }
     static requirePermission(permission) {
         return (handler) => {

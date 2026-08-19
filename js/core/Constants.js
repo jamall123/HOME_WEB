@@ -98,6 +98,6 @@ export const Constants = Object.freeze({
 
     // Feature Flags
     FEATURE_FLAGS: {
-        USE_RTDB_PRESENCE: true
+        USE_RTDB_PRESENCE: false
     }
 });

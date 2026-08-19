@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
     /* Premium Color Palette */
@@ -58,8 +58,11 @@
     --transition-slow: 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
 
     /* Typography */
-    --font-ar: 'Alexandria', sans-serif;
-    --font-en: 'Inter', sans-serif;
+    --font-en: 'Outfit', sans-serif;
+    --font-ar: 'Cairo', sans-serif;
+    
+    /* Layout */
+    --header-height: 80px;
 }
 
 /* Base Reset */

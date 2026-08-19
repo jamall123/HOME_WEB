@@ -7,7 +7,15 @@ export class Router {
         this.currentRoute = null;
         this.defaultRoute = 'dashboard';
         
-        window.addEventListener('hashchange', this.handleHashChange.bind(this));
+        this.hashChangeHandler = this.handleHashChange.bind(this);
+        window.addEventListener('hashchange', this.hashChangeHandler);
+    }
+
+    destroy() {
+        if (this.hashChangeHandler) {
+            window.removeEventListener('hashchange', this.hashChangeHandler);
+            this.hashChangeHandler = null;
+        }
     }
 
     init() {

@@ -83,6 +83,11 @@ class ChatControllerClass {
             this.channelUnsubscribe = null;
         }
 
+        // If switching to a new channel, reset limit to 30.
+        if (this.cache.activeChannel !== channelName) {
+            this.cache.currentLimit = 30;
+        }
+        
         this.cache.activeChannel = channelName;
         this.cache.unreadCounts[channelName] = 0;
         
@@ -90,16 +95,26 @@ class ChatControllerClass {
         const lessonId = this.activeLessonId || this.engine?.courseId;
         if (!lessonId) return;
 
+        const limit = this.cache.currentLimit || 30;
+
         this.channelUnsubscribe = ChatService.subscribeToChannel(
             this.engine.courseId,
             lessonId, 
             channelName, 
-            30, 
+            limit, 
             (messages) => this.handleNewMessages(channelName, messages)
         );
 
         this.setupTypingSubscription(channelName);
         this.notifyUI();
+    }
+
+    loadMoreMessages() {
+        if (!this.cache.activeChannel) return;
+        // Increase limit by 30
+        this.cache.currentLimit = (this.cache.currentLimit || 30) + 30;
+        // Re-subscribe with new limit (will replace existing listener and fetch more)
+        this.switchChannel(this.cache.activeChannel);
     }
 
     handleNewMessages(channel, messages) {
@@ -350,6 +365,7 @@ class ChatControllerClass {
         }
 
         this.resetForLesson();
+        ChatService.unsubscribeAll();
         this.engine = null;
     }
 }

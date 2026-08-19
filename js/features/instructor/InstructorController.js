@@ -209,8 +209,10 @@ class InstructorControllerClass {
                 let lastTime = 0;
                 return () => {
                     const now = Date.now();
-                    // Throttle updates to every 2 seconds during playback
-                    if (now - lastTime > 2000 && !videoEl.paused) {
+                    // BUG FIX #5: Throttle from 2s to 10s to reduce Firestore writes.
+                    // play/pause/seeked events already handle critical sync moments.
+                    // This periodic sync is only needed as a drift correction fallback.
+                    if (now - lastTime > 10000 && !videoEl.paused) {
                         TeachingModes.setMode('video', { status: 'playing', timestamp: videoEl.currentTime });
                         lastTime = now;
                     }
@@ -284,9 +286,10 @@ class InstructorControllerClass {
     }
 
     async stopAgoraLive() {
-        
+        // BUG FIX #2: must await stopLiveWebRTC to avoid race condition where
+        // a new broadcast starts before the previous Agora client fully closes.
         await TeachingModes.setMode('video', { isLive: false }); // Fallback to video mode when stopped
-        MediaEngine.stopLiveWebRTC(this.engine.courseId);
+        await MediaEngine.stopLiveWebRTC(this.engine.courseId);
     }
 
     async toggleAgoraMic() {
@@ -318,8 +321,10 @@ class InstructorControllerClass {
         if (btnAudioStart) btnAudioStart.style.display = 'inline-block';
         if (btnAudioStop) btnAudioStop.style.display = 'none';
         
-        // Stop any Agora publisher client safely
-        if (MediaEngine.agoraClient || MediaEngine._isPublishing) {
+        // BUG FIX #1: MediaEngine.agoraClient and MediaEngine._isPublishing do NOT exist
+        // at the root level — they live inside MediaEngine.instances[sessionId].
+        // Use the safe isBroadcasting() helper instead.
+        if (MediaEngine.isBroadcasting()) {
             try { await MediaEngine.stopLiveWebRTC(this.engine.courseId); } catch(e){}
         }
 

@@ -129,14 +129,14 @@
         /* ── Instructor Mode Workspace Animation ── */
         @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
     </style>
-  <script type="module" crossorigin src="/assets/courseRoom-CG9zYF1g.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/CourseRepository-DAc4lOVn.js">
-  <link rel="modulepreload" crossorigin href="/assets/UserRepository-CCDD1xTO.js">
+  <script type="module" crossorigin src="/assets/courseRoom-gICIusAO.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/CourseRepository-DxgG8pRs.js">
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-CWIbYaaI.js">
   <link rel="modulepreload" crossorigin href="/assets/firebase-config-O9dhgEJX.js">
-  <link rel="modulepreload" crossorigin href="/assets/OfflineSyncEngine-qNRxOWiz.js">
+  <link rel="modulepreload" crossorigin href="/assets/OfflineSyncEngine-C3S8NSms.js">
+  <link rel="modulepreload" crossorigin href="/assets/UserRepository-CrIMWV5M.js">
   <link rel="stylesheet" crossorigin href="/assets/courseRoom-BAABH9uW.css">
-  <link rel="stylesheet" crossorigin href="/assets/sudanFree-DI3Knei_.css">
+  <link rel="stylesheet" crossorigin href="/assets/sudanFree-RZcwPleV.css">
 </head>
 <body style="overflow: hidden;"> <!-- Prevent global scrolling in the room layout -->
 
@@ -399,6 +399,18 @@
                         </div>
                     </div>
 
+                    <!-- ── LINK / IFRAME LAYER (BUG FIX #3) ── -->
+                    <div id="layer-link" class="renderer-layer" style="background:#0f172a;">
+                        <div style="width:100%;height:100%;display:flex;flex-direction:column;">
+                            <div id="link-layer-bar" style="padding:0.5rem 1rem;background:rgba(0,0,0,0.5);display:flex;align-items:center;gap:0.5rem;flex-shrink:0;">
+                                <i class="fas fa-link" style="color:#34d399;"></i>
+                                <span id="link-layer-url" style="color:#94a3b8;font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">رابط خارجي</span>
+                                <a id="link-layer-open" href="#" target="_blank" rel="noopener noreferrer" style="color:#34d399;font-size:0.8rem;white-space:nowrap;"><i class="fas fa-external-link-alt"></i> فتح في تبويب جديد</a>
+                            </div>
+                            <iframe id="player-link" src="" style="flex:1;border:none;width:100%;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"></iframe>
+                        </div>
+                    </div>
+
                 </div>
 
 
@@ -479,6 +491,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
     

@@ -109,6 +109,15 @@ class ChatUIClass {
                 }, 100);
             }
         });
+
+        if (this.elements.container) {
+            this.elements.container.addEventListener('scroll', (e) => {
+                // When scrolled to the very top, load older messages
+                if (e.target.scrollTop === 0) {
+                    ChatController.loadMoreMessages();
+                }
+            });
+        }
     }
 
     render(state) {

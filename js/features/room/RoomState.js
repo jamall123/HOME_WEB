@@ -6,7 +6,8 @@ export class RoomState {
                 isLive: false,
                 title: '',
                 description: '',
-                instructor: null
+                instructor: null,
+                onlineCount: 0
             },
             presentation: {
                 videoUrl: null,

@@ -38,9 +38,9 @@ export class ResourceControllerClass {
         let currentLessonTitle = '';
         const activeId = SessionManager.getSessionId() || lessonId || 'global';
         if (activeId !== 'global') {
-            const sections = CurriculumController.getSections();
+            const sections = CurriculumController.getSections() || [];
             for (const section of sections) {
-                const lessons = CurriculumController.getLessons(section.id);
+                const lessons = CurriculumController.getLessons(section.id) || [];
                 const lesson = lessons.find(l => l.id === activeId);
                 if (lesson) {
                     currentLessonTitle = lesson.title;

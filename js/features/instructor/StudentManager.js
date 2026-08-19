@@ -9,11 +9,24 @@ export class StudentManagerClass {
     init(controller) {
         this.controller = controller;
         this.startListening();
+
+        import('../../core/EventBus.js').then(({ eventBus, Events }) => {
+            eventBus.subscribe(Events.PLAY_LECTURE, (lesson) => {
+                if (lesson && lesson.id) {
+                    if (this.unsubscribe) {
+                        this.unsubscribe();
+                        this.unsubscribe = null;
+                    }
+                    this.startListening();
+                }
+            });
+        });
     }
 
     startListening() {
         this.activeStudentsMap = new Map();
-        this.unsubscribe = PresenceController.listenToActiveUsers(this.controller.engine.courseId, (users) => {
+        const lessonId = this.controller.activeLessonId || 'global';
+        this.unsubscribe = PresenceController.listenToActiveUsers(this.controller.engine.courseId, lessonId, (users) => {
             const tbody = document.getElementById('instructor-student-list');
             if (!tbody) return;
 

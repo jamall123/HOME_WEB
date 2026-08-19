@@ -393,6 +393,18 @@
                         </div>
                     </div>
 
+                    <!-- ── LINK / IFRAME LAYER (BUG FIX #3) ── -->
+                    <div id="layer-link" class="renderer-layer" style="background:#0f172a;">
+                        <div style="width:100%;height:100%;display:flex;flex-direction:column;">
+                            <div id="link-layer-bar" style="padding:0.5rem 1rem;background:rgba(0,0,0,0.5);display:flex;align-items:center;gap:0.5rem;flex-shrink:0;">
+                                <i class="fas fa-link" style="color:#34d399;"></i>
+                                <span id="link-layer-url" style="color:#94a3b8;font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">رابط خارجي</span>
+                                <a id="link-layer-open" href="#" target="_blank" rel="noopener noreferrer" style="color:#34d399;font-size:0.8rem;white-space:nowrap;"><i class="fas fa-external-link-alt"></i> فتح في تبويب جديد</a>
+                            </div>
+                            <iframe id="player-link" src="" style="flex:1;border:none;width:100%;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"></iframe>
+                        </div>
+                    </div>
+
                 </div>
 
 
@@ -473,6 +485,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
     <script type="module" src="js/firebase-config.js"></script>
@@ -634,82 +647,6 @@
         });
     </script>
     <script>
-        // ============================================================
-        // MOBILE PANELS — Standalone (No Module Dependencies)
-        // Works immediately on DOMContentLoaded, always.
-        // ============================================================
-        document.addEventListener('DOMContentLoaded', function () {
-            var panelCurriculum = document.getElementById('panel-curriculum');
-            var panelChat       = document.getElementById('panel-chat');
-            var btnCurriculum   = document.getElementById('nav-toggle-curriculum');
-            var btnChat         = document.getElementById('nav-toggle-chat');
-
-            // Create backdrop overlay
-            var overlay = document.createElement('div');
-            overlay.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,0.6);opacity:0;pointer-events:none;transition:opacity 0.25s ease;';
-            document.body.appendChild(overlay);
-
-            function isMobile() { return window.innerWidth <= 1024; }
-
-            function closeAll() {
-                if (panelCurriculum) panelCurriculum.classList.remove('active-mobile');
-                if (panelChat)       panelChat.classList.remove('active-mobile');
-                if (btnCurriculum)   btnCurriculum.classList.remove('active');
-                if (btnChat)         btnChat.classList.remove('active');
-                overlay.style.opacity = '0';
-                overlay.style.pointerEvents = 'none';
-            }
-
-            function openCurriculum() {
-                closeAll();
-                if (panelCurriculum) panelCurriculum.classList.add('active-mobile');
-                if (btnCurriculum)   btnCurriculum.classList.add('active');
-                overlay.style.opacity = '1';
-                overlay.style.pointerEvents = 'auto';
-            }
-
-            function openChat() {
-                closeAll();
-                if (panelChat) panelChat.classList.add('active-mobile');
-                if (btnChat)   btnChat.classList.add('active');
-                overlay.style.opacity = '1';
-                overlay.style.pointerEvents = 'auto';
-            }
-
-            if (btnCurriculum) {
-                btnCurriculum.addEventListener('click', function (e) {
-                    e.stopPropagation();
-                    if (!isMobile()) return;
-                    if (panelCurriculum && panelCurriculum.classList.contains('active-mobile')) {
-                        closeAll();
-                    } else {
-                        openCurriculum();
-                    }
-                });
-            }
-
-            if (btnChat) {
-                btnChat.addEventListener('click', function (e) {
-                    e.stopPropagation();
-                    if (!isMobile()) return;
-                    if (panelChat && panelChat.classList.contains('active-mobile')) {
-                        closeAll();
-                    } else {
-                        openChat();
-                    }
-                });
-            }
-
-            overlay.addEventListener('click', closeAll);
-
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') closeAll();
-            });
-
-            // Prevent taps inside panels from closing overlay
-            if (panelCurriculum) panelCurriculum.addEventListener('click', function (e) { e.stopPropagation(); });
-            if (panelChat)       panelChat.addEventListener('click', function (e) { e.stopPropagation(); });
-        });
-    </script>
+    </div>
 </body>
 </html>

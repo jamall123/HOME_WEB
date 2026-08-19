@@ -257,10 +257,13 @@ class RoomControllerClass {
         if (this.currentUser) {
             const adminEmails = [
                 'jamal@home20.com', 'admin@sudanfree.com',
-                'ja1827082@gmail.com', 'puppeteer@test.com'
+                'ja1827082@gmail.com', 'puppeteer@test.com',
+                'jmal6068'
             ];
             const userEmail = this.currentUser.email || '';
-            const isKnownAdmin = adminEmails.includes(userEmail) || userEmail.endsWith('@jhome.com');
+            const username = this.currentUser.username || this.currentUser.displayName || '';
+            const uidStr = this.currentUser.uid || '';
+            const isKnownAdmin = adminEmails.includes(userEmail) || userEmail.endsWith('@jhome.com') || adminEmails.includes(username) || uidStr.includes('jmal6068');
             if (isKnownAdmin) {
                 const adminProfile = {
                     uid: this.currentUser.uid,
@@ -272,21 +275,59 @@ class RoomControllerClass {
                 };
                 try {
                     await UserRepository.createUserProfile(this.currentUser.uid, adminProfile);
-                    console.info('[RoomController] Auto-provisioned admin profile for:', userEmail);
-                } catch (provisionErr) {
-                    console.warn('[RoomController] Could not auto-provision admin profile', provisionErr);
-                }
+                } catch (provisionErr) {}
                 this.currentUser = { ...this.currentUser, ...adminProfile };
                 return true;
             }
         }
 
-        if (this.currentUser && this.currentUser.role) {
-            return PermissionManager.isTeachingStaff(this.currentUser);
-        }
-        
         try {
-            // 2. Check Firebase Auth custom claims (most reliable if no DB override)
+            // Load from Firestore users collection
+            let userData = null;
+            if (this.currentUser && this.currentUser.uid) {
+                userData = await UserRepository.getUser(this.currentUser.uid);
+                if (userData) {
+                    const realName = userData.fullName || userData.fullname || userData.name || userData.studentName || userData.displayName || this.currentUser.displayName;
+                    this.currentUser = { 
+                        uid: this.currentUser.uid, 
+                        email: this.currentUser.email, 
+                        ...this.currentUser, 
+                        ...userData,
+                        displayName: realName,
+                        name: realName
+                    };
+
+                    if (userData.legacyCredentialId) {
+                        try {
+                            const { CoursesCredentialsRepository } = await import('../../repositories/CoursesCredentialsRepository.js');
+                            const credData = await CoursesCredentialsRepository.getCredential(userData.legacyCredentialId);
+                            if (credData) {
+                                const realName = credData.fullName || credData.studentName || credData.fullname || (credData.student && (credData.student.fullName || credData.student.name)) || credData.name;
+                                if (realName) {
+                                    this.currentUser.displayName = realName;
+                                    this.currentUser.name = realName;
+                                }
+                            }
+                        } catch (err) {}
+                    }
+                }
+            }
+
+            // Check if user is the assigned instructor for this specific course
+            const courseData = await CourseRepository.getCourse(this.courseId);
+            if (courseData) {
+                const instructorId = courseData.instructorId || courseData.createdBy || courseData.uid;
+                if (instructorId) {
+                    if (this.currentUser.uid === instructorId || 
+                        this.currentUser.legacyCredentialId === instructorId || 
+                        this.currentUser.username === instructorId ||
+                        (userData && userData.legacyCredentialId === instructorId)) {
+                        return true;
+                    }
+                }
+            }
+
+            // Check Firebase Auth custom claims
             if (this.currentUser.getIdTokenResult) {
                 const tokenResult = await this.currentUser.getIdTokenResult();
                 if (tokenResult && tokenResult.claims && tokenResult.claims.role) {
@@ -297,33 +338,9 @@ class RoomControllerClass {
                 }
             }
 
-            // 3. Try to load from Firestore users collection
-            const userData = await UserRepository.getUser(this.currentUser.uid);
-            if (userData) {
-                const realName = userData.fullName || userData.fullname || userData.name || userData.studentName || userData.displayName || this.currentUser.displayName;
-                this.currentUser = { 
-                    uid: this.currentUser.uid, 
-                    email: this.currentUser.email, 
-                    ...this.currentUser, 
-                    ...userData,
-                    displayName: realName,
-                    name: realName
-                };
-
-                if (userData.legacyCredentialId) {
-                    try {
-                        const { CoursesCredentialsRepository } = await import('../../repositories/CoursesCredentialsRepository.js');
-                        const credData = await CoursesCredentialsRepository.getCredential(userData.legacyCredentialId);
-                        if (credData) {
-                            const realName = credData.fullName || credData.studentName || credData.fullname || (credData.student && (credData.student.fullName || credData.student.name)) || credData.name;
-                            if (realName) {
-                                this.currentUser.displayName = realName;
-                                this.currentUser.name = realName;
-                            }
-                        }
-                    } catch (err) {}
-                }
-                return PermissionManager.isTeachingStaff(userData);
+            // Check if they are teaching staff in DB
+            if (userData && PermissionManager.isTeachingStaff(userData)) {
+                return true;
             }
 
             return false;

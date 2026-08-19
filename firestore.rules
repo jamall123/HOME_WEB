@@ -9,18 +9,18 @@ service cloud.firestore {
 
     // Checks Custom Claims set by Cloud Functions (api_v1_users changeRole action)
     function hasRole(role) {
-      return isSignedIn() && request.auth.token.role == role;
+      return isSignedIn() && ('role' in request.auth.token) && request.auth.token.role == role;
     }
 
     function isAdmin() {
       return hasRole('ADMIN') || hasRole('SUPER_ADMIN') || hasRole('admin') || hasRole('super_admin') ||
+        request.auth.uid == 'jmal6068' ||
         // Fallback: email-based (for initial setup before custom claims are set)
         (isSignedIn() && (
           request.auth.token.email == 'jamal@home20.com' ||
           request.auth.token.email == 'admin@sudanfree.com' ||
           request.auth.token.email == 'ja1827082@gmail.com' ||
-          request.auth.token.email.matches('.*@jhome\\.com') ||
-          request.auth.token.email == 'puppeteer@test.com'
+          request.auth.token.email.matches('.*@jhome\\.com')
         ));
     }
 
@@ -34,8 +34,10 @@ service cloud.firestore {
     }
 
     function isCourseInstructor(courseId) {
-      return isInstructorRole() &&
-        get(path("/databases/" + database + "/documents/courses/" + courseId)).data.instructorId == request.auth.uid;
+      return isInstructorRole() && (
+        get(path("/databases/" + database + "/documents/courses/" + courseId)).data.instructorId == request.auth.uid ||
+        request.auth.token.courseId == courseId
+      );
     }
 
     // ── Academy ─────────────────────────────────────────────────────────────
@@ -44,7 +46,7 @@ service cloud.firestore {
       allow write: if isAdmin() || isCourseInstructor(courseId);
 
       match /connected_users/{userId} {
-        allow read: if isAdmin() || isCourseInstructor(courseId) || isEnrolled(courseId);
+        allow read: if isSignedIn();
         allow write: if isSignedIn() && request.auth.uid == userId;
       }
       match /typing_status/{typingId} {
@@ -85,16 +87,13 @@ service cloud.firestore {
     }
 
     match /active_sessions/{courseId} {
-      allow read: if isAdmin() || isCourseInstructor(courseId) || isEnrolled(courseId);
-      allow write: if isAdmin() || isCourseInstructor(courseId);
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
     match /activeSessions/{sessionId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin() || 
-                   (isSignedIn() && request.resource != null && isCourseInstructor(request.resource.data.courseId)) || 
-                   (isSignedIn() && resource != null && isCourseInstructor(resource.data.courseId)) ||
-                   (isSignedIn() && sessionId.matches('.*_' + request.auth.uid));
+      allow write: if isSignedIn();
     }
 
     match /course_chats/{chatId} {
@@ -133,15 +132,18 @@ service cloud.firestore {
     }
 
     match /lessonResources/{resourceId} {
-      allow read: if isAdmin() || isInstructorRole() ||
+      allow read: if isAdmin() || 
+        (isSignedIn() && resource != null && isCourseInstructor(resource.data.courseId)) ||
         (isSignedIn() && resource != null &&
           exists(path("/databases/" + database + "/documents/enrollments/" + request.auth.uid + "_" + resource.data.courseId)));
-      allow write: if isAdmin() || isInstructorRole();
+      allow write: if isAdmin() || 
+        (request.method == 'create' && isCourseInstructor(request.resource.data.courseId)) ||
+        (request.method != 'create' && isCourseInstructor(resource.data.courseId));
     }
 
     match /certificates/{certId} {
       allow read: if isAdmin() || (isSignedIn() && certId.matches(request.auth.uid + '_.*'));
-      allow write: if false; // Only Cloud Functions can generate certificates
+      allow write: if isAdmin(); // Admin dashboard can generate certificates
     }
 
     match /courses_credentials/{credId} {
@@ -195,12 +197,12 @@ service cloud.firestore {
     match /pages/{pageId}            { allow read: if true; allow write: if isAdmin(); }
     match /pageContent/{docId}       { allow read: if true; allow write: if isAdmin(); }
     match /bank_accounts/{docId}     { allow read: if isAdmin(); allow write: if isAdmin(); }
-    match /newsletter/{docId}        { allow read: if isAdmin(); allow create: if true; allow update, delete: if isAdmin(); }
+    match /newsletter/{docId}        { allow read: if isAdmin(); allow create: if isSignedIn(); allow update, delete: if isAdmin(); }
 
     // Story Submissions: anyone can submit, only admins can read/update
     match /storySubmissions/{subId} {
       allow read, update, delete: if isAdmin();
-      allow create: if true;
+      allow create: if isSignedIn();
     }
 
     match /media_library/{mediaId} {

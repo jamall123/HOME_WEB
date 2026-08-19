@@ -28,36 +28,19 @@ class ChatServiceClass {
 
     async sendMessage(courseId, lessonId, userId, userName, role, text, channel, replyToId = null) {
         try {
-            const { commandBus } = await import('../../core/CommandBus.js');
-            await commandBus.dispatch({
-                domain: 'academy_createCourseChat',
-                action: 'create',
-                payload: {
-                    courseId,
-                    lessonId,
-                    userId,
-                    userName,
-                    text,
-                    channel
-                }
+            await ChatRepository.sendMessage({
+                courseId,
+                lessonId,
+                userId,
+                userName,
+                role,
+                text,
+                channel: channel || 'general',
+                replyToId
             });
         } catch (error) {
-            console.warn("[ChatService] API failed, falling back to direct Firestore write", error);
-            try {
-                await ChatRepository.sendMessage({
-                    courseId,
-                    lessonId,
-                    userId,
-                    userName,
-                    role,
-                    text,
-                    channel: channel || 'general',
-                    replyToId
-                });
-            } catch (fallbackError) {
-                console.error("[ChatService] Fallback also failed", fallbackError);
-                throw new Error('SyncError');
-            }
+            console.error("[ChatService] Failed to send message", error);
+            throw new Error('SyncError');
         }
     }
 

@@ -14,7 +14,9 @@ export const TeachingRenderer = {
             slidesLayer: document.getElementById('layer-slides'),
             channelLayer: document.getElementById('layer-channel'),
             audioLayer: document.getElementById('layer-audio-only'),
+            linkLayer: document.getElementById('layer-link'),   // BUG FIX #3
             playerVideo: document.getElementById('player-video'),
+            playerLink: document.getElementById('player-link'), // BUG FIX #3
             slidesContainer: document.getElementById('slides-container'),
             liveBadgeDot: document.getElementById('live-badge-dot'),
             liveBadgeText: document.getElementById('live-badge-text')
@@ -53,20 +55,23 @@ export const TeachingRenderer = {
                 if (this.elements.liveLayer) this.elements.liveLayer.classList.add('active');
                 break;
             case 'video':
+                if (this.elements.videoLayer) this.elements.videoLayer.classList.add('active');
+                break;
             case 'link':
-                this.elements.videoLayer.classList.add('active');
+                // BUG FIX #3: Show the dedicated iframe layer, NOT the video layer.
+                if (this.elements.linkLayer) this.elements.linkLayer.classList.add('active');
                 break;
             case 'slides':
-                this.elements.slidesLayer.classList.add('active');
+                if (this.elements.slidesLayer) this.elements.slidesLayer.classList.add('active');
                 break;
             case 'channel':
-                this.elements.channelLayer.classList.add('active');
+                if (this.elements.channelLayer) this.elements.channelLayer.classList.add('active');
                 break;
             case 'audio':
-                this.elements.audioLayer.classList.add('active');
+                if (this.elements.audioLayer) this.elements.audioLayer.classList.add('active');
                 break;
             default:
-                this.elements.videoLayer.classList.add('active');
+                if (this.elements.videoLayer) this.elements.videoLayer.classList.add('active');
         }
     },
 

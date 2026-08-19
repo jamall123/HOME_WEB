@@ -13,13 +13,14 @@ export class RTDBPresenceProvider extends PresenceProvider {
         throw enhancedError;
     }
 
-    async updatePresence(courseId, userId, data) {
+    async updatePresence(courseId, lessonId, userId, data) {
         try {
             const db = window.firebase.database();
             const ref = db.ref(`presence/courses/${courseId}/connected_users/${userId}`);
             
             const payload = {
                 ...data,
+                lessonId: lessonId || 'global',
                 lastSeen: window.firebase.database.ServerValue.TIMESTAMP
             };
             
@@ -87,12 +88,10 @@ export class RTDBPresenceProvider extends PresenceProvider {
     async getActiveSessions(courseId) {
         try {
             const db = window.firebase.database();
-            // In RTDB, we can't easily query where('courseId', '==', courseId) across all keys 
-            // easily if we format keys as `courseId_userId`. 
-            // Let's iterate or filter client-side for simplicity, or change structure.
-            // Since this is for a specific course, we could store it under `presence/activeSessions/{courseId}/{userId}`
-            // Let's do that for better querying:
-            const ref = db.ref(`presence/activeSessions_by_course/${courseId}`);
+            const ref = db.ref(`presence/activeSessions`);
+            // Note: RTDB doesn't filter easily by prefix without a complex index, 
+            // but we'll fetch all and filter client side for simplicity if needed,
+            // or better to structure it as activeSessions/courseId/userId
             const snapshot = await ref.once('value');
             if (!snapshot.exists()) return [];
             
@@ -125,7 +124,7 @@ export class RTDBPresenceProvider extends PresenceProvider {
         }
     }
 
-    onPresenceSnapshot(courseId, callback) {
+    onPresenceSnapshot(courseId, lessonId, callback) {
         try {
             const db = window.firebase.database();
             const ref = db.ref(`presence/courses/${courseId}/connected_users`);
