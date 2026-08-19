@@ -61,6 +61,17 @@ service cloud.firestore {
       match /analytics/{docId} {
         allow read, write: if isCourseInstructor(courseId) || isAdmin();
       }
+      match /lesson_sessions/{sessionId} {
+        // Read: Instructors, Admins, and Enrolled students
+        allow read: if isAdmin() || isCourseInstructor(courseId) || isEnrolled(courseId);
+        // Write: Only Instructors and Admins
+        allow write: if isAdmin() || isCourseInstructor(courseId);
+        
+        match /{document=**} {
+          allow read: if isAdmin() || isCourseInstructor(courseId) || isEnrolled(courseId);
+          allow write: if isAdmin() || isCourseInstructor(courseId);
+        }
+      }
     }
 
     match /enrollments/{enrollmentId} {
