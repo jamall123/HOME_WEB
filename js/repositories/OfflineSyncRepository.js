@@ -43,7 +43,8 @@ export class OfflineSyncRepositoryClass {
             }
 
             // 3. Validate collection
-            if (!this.ALLOWED_COLLECTIONS.includes(collectionName)) {
+            const isSessionResourcePath = collectionName.startsWith('courses/') && collectionName.includes('/lesson_sessions/') && collectionName.endsWith('/resources');
+            if (!this.ALLOWED_COLLECTIONS.includes(collectionName) && !isSessionResourcePath) {
                 throw new Error(`Offline sync blocked for unauthorized collection: ${collectionName}`);
             }
 

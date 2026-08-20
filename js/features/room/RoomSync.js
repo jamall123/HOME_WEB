@@ -66,9 +66,9 @@ export class RoomSync {
             this.listeners.sessionLifecycle = null;
         }
 
-        if (!sessionId || this.isInstructor) return;
+        if (!sessionId) return;
 
-        // Listen directly to the session document for instant ReadOnly toggle
+        // Listen directly to the session document for instant ReadOnly toggle for ALL users (including instructors)
         import('../../repositories/LessonSessionRepository.js').then(({ LessonSessionRepository }) => {
             const db = window.FirebaseManager.getFirestore();
             this.listeners.sessionLifecycle = db.collection('courses').doc(this.courseId)
@@ -76,8 +76,9 @@ export class RoomSync {
                 .onSnapshot(doc => {
                     if (doc.exists) {
                         const data = doc.data();
-                        const isProcessing = data.status === 'processing_recording';
-                        const isCompleted = data.status === 'completed' || isProcessing || data.status === 'archived';
+                        const status = data.metadata ? data.metadata.status : (data.status || 'pending');
+                        const isProcessing = status === 'processing_recording';
+                        const isCompleted = status === 'completed' || isProcessing || status === 'archived';
                         
                         this.roomState.updateState({
                             room: { isReadOnly: isCompleted }
@@ -94,7 +95,11 @@ export class RoomSync {
                             this.roomState.updateState({
                                 presentation: { mode: 'processing' }
                             });
-                        } else if (data.status === 'completed' && data.videoUrl) {
+                        } else if (status === 'completed' && data.recordings && data.recordings.videoUrl) {
+                            this.roomState.updateState({
+                                presentation: { mode: 'video', videoUrl: data.recordings.videoUrl }
+                            });
+                        } else if (status === 'completed' && data.videoUrl) { // Fallback
                             this.roomState.updateState({
                                 presentation: { mode: 'video', videoUrl: data.videoUrl }
                             });

@@ -701,28 +701,11 @@ export const MediaEngine = {
         if (!instance) return;
 
         // ── 1. Trigger Cloud Recording Processing ────────────────────────
-        // In production, this would call a Firebase Cloud Function.
-        // We mock it here for Phase 4.
-        try {
-            console.log(`[MediaEngine] Calling backend to process recording for session ${sessionId}...`);
-            // Mock delay
-            setTimeout(async () => {
-                console.log(`[MediaEngine] Backend finished processing recording for session ${sessionId}.`);
-                // Simulate updating the session document to "completed" and attaching the video URL
-                const { SessionLifecycle, SessionStatus } = await import('../session/SessionLifecycle.js');
-                const { LessonSessionRepository } = await import('../../repositories/LessonSessionRepository.js');
-                
-                await LessonSessionRepository.updateSession(courseId, sessionId, {
-                    videoUrl: 'https://example.com/mock-video.mp4',
-                    duration: 3600 // mock 1 hour
-                });
-                await SessionLifecycle.transitionState(courseId, sessionId, SessionStatus.COMPLETED);
-                
-                NotificationManager.show('✅ تمت معالجة الفيديو بنجاح وأصبح متاحاً للطلاب', 'success');
-            }, 5000); // 5 seconds mock processing time
-        } catch (err) {
-            console.error('[MediaEngine] Error calling recording processor:', err);
-        }
+        // In production, the backend/recording service handles processing.
+        // The session remains in 'PROCESSING_RECORDING' until the backend confirms
+        // completion and updates the state to 'COMPLETED'.
+        console.log(`[MediaEngine] Recording processing initiated on backend for session ${sessionId}.`);
+        NotificationManager.show('تم بدء معالجة تسجيل المحاضرة من قبل الخادم...', 'info');
 
         // ── 2. Stop Agora tracks ─────────────────────────────────────────────────
         if (instance.localTracks.audio) {

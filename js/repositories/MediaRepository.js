@@ -96,13 +96,43 @@ export class MediaRepositoryClass {
     async getResourcesByCourse(courseId, lessonId = null, sessionId = null) {
         try {
             const db = FirebaseManager.getFirestore();
-            let query = db.collection(Constants.COLLECTIONS.LESSON_RESOURCES)
+            let resources = [];
+            
+            // 1. Fetch from session scope if sessionId provided (New Architecture)
+            if (sessionId) {
+                const sessionQuery = db.collection(`courses/${courseId}/lesson_sessions/${sessionId}/resources`)
+                    .where('status', '==', 'active');
+                const sessionSnap = await sessionQuery.orderBy('createdAt', 'desc').get();
+                resources.push(...sessionSnap.docs.map(d => d.data()));
+            }
+
+            // 2. Fetch from legacy scope (Old Architecture)
+            let legacyQuery = db.collection(Constants.COLLECTIONS.LESSON_RESOURCES)
                 .where('courseId', '==', courseId)
                 .where('status', '==', 'active');
-            // We do not filter by lessonId/sessionId at DB level for full backwards compatibility
-            // Client-side filtering will handle this.
-            const snap = await query.orderBy('createdAt', 'desc').get();
-            return snap.docs.map(d => d.data());
+            
+            const legacySnap = await legacyQuery.orderBy('createdAt', 'desc').get();
+            const legacyData = legacySnap.docs.map(d => d.data());
+            
+            // Client-side filter for legacy data if needed, but since we are fetching by course, we merge them
+            // Then sort all by createdAt desc
+            const allResources = [...resources, ...legacyData].sort((a, b) => {
+                const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+                const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+                return timeB - timeA;
+            });
+            
+            // Deduplicate by resourceId
+            const uniqueResources = [];
+            const seenIds = new Set();
+            for (const res of allResources) {
+                if (!seenIds.has(res.resourceId)) {
+                    seenIds.add(res.resourceId);
+                    uniqueResources.push(res);
+                }
+            }
+            
+            return uniqueResources;
         } catch (error) {
             this._handleError(error, 'getResourcesByCourse');
         }
@@ -111,20 +141,62 @@ export class MediaRepositoryClass {
     subscribeToResources(courseId, lessonId, sessionId, callback) {
         try {
             const db = FirebaseManager.getFirestore();
-            let query = db.collection(Constants.COLLECTIONS.LESSON_RESOURCES)
-                .where('courseId', '==', courseId)
-                .where('status', '==', 'active');
             
-            // Note: We don't filter by lessonId here because we need backward compatibility
-            // where resources without lessonId ('global') are shown.
-            // Client-side filtering will handle this, similar to getResources().
+            let legacyResources = [];
+            let sessionResources = [];
+            
+            const emitCombined = () => {
+                const combined = [...sessionResources, ...legacyResources].sort((a, b) => {
+                    const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+                    const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+                    return timeB - timeA;
+                });
+                
+                // Deduplicate by resourceId
+                const uniqueResources = [];
+                const seenIds = new Set();
+                for (const res of combined) {
+                    if (!seenIds.has(res.resourceId)) {
+                        seenIds.add(res.resourceId);
+                        uniqueResources.push(res);
+                    }
+                }
+                
+                if (callback) callback(uniqueResources);
+            };
 
-            return query.orderBy('createdAt', 'desc').onSnapshot((snap) => {
-                const resources = snap.docs.map(d => d.data());
-                if (callback) callback(resources);
+            const unsubs = [];
+
+            // 1. Subscribe to legacy scope
+            const legacyQuery = db.collection(Constants.COLLECTIONS.LESSON_RESOURCES)
+                .where('courseId', '==', courseId)
+                .where('status', '==', 'active')
+                .orderBy('createdAt', 'desc');
+                
+            unsubs.push(legacyQuery.onSnapshot((snap) => {
+                legacyResources = snap.docs.map(d => d.data());
+                emitCombined();
             }, (error) => {
-                console.error("[MediaRepository] subscribeToResources error:", error);
-            });
+                console.error("[MediaRepository] subscribeToResources legacy error:", error);
+            }));
+
+            // 2. Subscribe to session scope if sessionId provided
+            if (sessionId) {
+                const sessionQuery = db.collection(`courses/${courseId}/lesson_sessions/${sessionId}/resources`)
+                    .where('status', '==', 'active')
+                    .orderBy('createdAt', 'desc');
+                    
+                unsubs.push(sessionQuery.onSnapshot((snap) => {
+                    sessionResources = snap.docs.map(d => d.data());
+                    emitCombined();
+                }, (error) => {
+                    console.error("[MediaRepository] subscribeToResources session error:", error);
+                }));
+            }
+
+            return () => {
+                unsubs.forEach(unsub => unsub());
+            };
         } catch (error) {
             this._handleError(error, 'subscribeToResources');
         }

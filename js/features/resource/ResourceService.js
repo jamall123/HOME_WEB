@@ -111,7 +111,11 @@ export class ResourceServiceClass {
                 status: 'active'
             };
 
-            await OfflineSyncEngine.queueOperation('lessonResources', resourceId, 'set', resourceDoc);
+            const targetCollection = sessionId 
+                ? `courses/${courseId}/lesson_sessions/${sessionId}/resources` 
+                : 'lessonResources';
+                
+            await OfflineSyncEngine.queueOperation(targetCollection, resourceId, 'set', resourceDoc);
 
             UploadQueue.setStatus(resourceId, 'Completed');
             this.activeUploadTasks.delete(resourceId);

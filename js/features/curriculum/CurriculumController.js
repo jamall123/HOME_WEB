@@ -350,9 +350,9 @@ class CurriculumControllerClass {
             if (lesson) {
                 try {
                     // Ensure the previous session is fully destroyed before opening the new one
-                    const { RoomController } = await import('../room/RoomController.js');
-                    if (RoomController && typeof RoomController.destroyRoomSession === 'function') {
-                        await RoomController.destroyRoomSession(true);
+                    const { RoomEngine } = await import('../room/RoomController.js');
+                    if (RoomEngine && typeof RoomEngine.destroyRoomSession === 'function') {
+                        await RoomEngine.destroyRoomSession(true);
                     }
 
                     // Switch the session globally using the new SessionManager

@@ -40,6 +40,13 @@ service cloud.firestore {
       );
     }
 
+    function isSessionWritable(courseId, sessionId) {
+      let docPath = path("/databases/" + database + "/documents/courses/" + courseId + "/lesson_sessions/" + sessionId);
+      let isCompletedOrArchived = exists(docPath) && 
+        (get(docPath).data.metadata.status == 'completed' || get(docPath).data.metadata.status == 'archived');
+      return !isCompletedOrArchived;
+    }
+
     // ── Academy ─────────────────────────────────────────────────────────────
     match /courses/{courseId} {
       allow read: if true; // Public metadata
@@ -64,12 +71,12 @@ service cloud.firestore {
       match /lesson_sessions/{sessionId} {
         // Read: Instructors, Admins, and Enrolled students
         allow read: if isAdmin() || isCourseInstructor(courseId) || isEnrolled(courseId);
-        // Write: Only Instructors and Admins
-        allow write: if isAdmin() || isCourseInstructor(courseId);
+        // Write: Only Instructors and Admins if not completed/archived (unless Admin)
+        allow write: if isAdmin() || (isCourseInstructor(courseId) && isSessionWritable(courseId, sessionId));
         
         match /{document=**} {
           allow read: if isAdmin() || isCourseInstructor(courseId) || isEnrolled(courseId);
-          allow write: if isAdmin() || isCourseInstructor(courseId);
+          allow write: if isAdmin() || (isCourseInstructor(courseId) && isSessionWritable(courseId, sessionId));
         }
       }
     }
@@ -121,11 +128,12 @@ service cloud.firestore {
         request.resource.data.text is string &&
         request.resource.data.text.size() > 0 &&
         request.resource.data.text.size() <= 2000 && (
-          isAdmin() || isInstructorRole() ||
-          isEnrolled(request.resource.data.courseId) ||
-          request.auth.token.courseId == request.resource.data.courseId
+          isAdmin() || (
+            (isInstructorRole() || isEnrolled(request.resource.data.courseId) || request.auth.token.courseId == request.resource.data.courseId) &&
+            (!('sessionId' in request.resource.data) || request.resource.data.sessionId == null || isSessionWritable(request.resource.data.courseId, request.resource.data.sessionId))
+          )
         );
-      allow update, delete: if isAdmin() || isInstructorRole();
+      allow update, delete: if isAdmin() || (isInstructorRole() && (!('sessionId' in resource.data) || resource.data.sessionId == null || isSessionWritable(resource.data.courseId, resource.data.sessionId)));
     }
 
     match /curriculum/{sectionId} {
@@ -147,9 +155,16 @@ service cloud.firestore {
         (isSignedIn() && resource != null && isCourseInstructor(resource.data.courseId)) ||
         (isSignedIn() && resource != null &&
           exists(path("/databases/" + database + "/documents/enrollments/" + request.auth.uid + "_" + resource.data.courseId)));
-      allow write: if isAdmin() || 
-        (request.method == 'create' && isCourseInstructor(request.resource.data.courseId)) ||
-        (request.method != 'create' && isCourseInstructor(resource.data.courseId));
+      allow write: if isAdmin() || (
+        (
+          (request.method == 'create' && isCourseInstructor(request.resource.data.courseId)) ||
+          (request.method != 'create' && isCourseInstructor(resource.data.courseId))
+        ) && (
+          !('sessionId' in (request.method == 'create' ? request.resource.data : resource.data)) || 
+          (request.method == 'create' ? request.resource.data.sessionId : resource.data.sessionId) == null || 
+          isSessionWritable((request.method == 'create' ? request.resource.data.courseId : resource.data.courseId), (request.method == 'create' ? request.resource.data.sessionId : resource.data.sessionId))
+        )
+      );
     }
 
     match /certificates/{certId} {
