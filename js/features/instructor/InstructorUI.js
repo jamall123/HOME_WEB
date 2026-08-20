@@ -688,29 +688,38 @@ export class InstructorUIClass {
                 }
             },
             endCurrentLesson: async () => {
-                if (confirm('هل أنت متأكد أنك تريد إنهاء هذا الدرس؟ لا يمكن التراجع عن هذا الإجراء.')) {
-                    await this.controller.endSession();
-                    document.getElementById('btn-end-lesson').style.display = 'none';
-                    document.getElementById('inst-session-status').innerText = 'مكتمل';
-                    document.getElementById('inst-session-status').style.color = '#f87171';
+                const ok = window.RoomConfirmDialog ? await RoomConfirmDialog.show({
+                    icon: '🏁', title: 'إنهاء الدرس الحالي',
+                    body: 'هل أنت متأكد من إنهاء الدرس الحالي وبدء دورة درس جديدة؟',
+                    okLabel: 'نعم، إنهاء', danger: true
+                }) : confirm('هل أنت متأكد أنك تريد إنهاء هذا الدرس؟ لا يمكن التراجع عن هذا الإجراء.');
+
+                if (ok) {
+                    // 1. END THE SESSION ARCHITECTURE TRUTH
+                    try {
+                        await this.controller.endSession();
+                        const btnEnd = document.getElementById('btn-end-lesson');
+                        if (btnEnd) btnEnd.style.display = 'none';
+                        const statusEl = document.getElementById('inst-session-status');
+                        if (statusEl) {
+                            statusEl.innerText = 'مكتمل';
+                            statusEl.style.color = '#f87171';
+                        }
+                    } catch(e) {
+                        console.error("Error ending session:", e);
+                    }
+                    
+                    // 2. CONTINUE LEGACY CURRICULUM PROGRESS
+                    if (typeof CurriculumController !== 'undefined') {
+                        CurriculumController.endCurrentLesson();
+                    }
                 }
             },
+            
             setMode: async (mode) => {
                 this.controller.setTeachingMode(mode);
                 this._switchModeWorkspace(mode);
                 this._updateFloatBar(mode);
-            },
-
-            // Lesson management
-            endCurrentLesson: async () => {
-                const ok = await RoomConfirmDialog.show({
-                    icon: '🏁', title: 'إنهاء الدرس الحالي',
-                    body: 'هل أنت متأكد من إنهاء الدرس الحالي وبدء دورة درس جديدة؟',
-                    okLabel: 'نعم، إنهاء', danger: true
-                });
-                if (ok) {
-                    CurriculumController.endCurrentLesson();
-                }
             },
 
             // Video sub-tab switch
