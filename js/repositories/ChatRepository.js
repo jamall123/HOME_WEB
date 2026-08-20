@@ -36,13 +36,19 @@ export class ChatRepositoryClass {
         }
     }
 
-    async getMessages(lessonId, channel, limit = 30) {
+    async getMessages(lessonId, sessionId, channel, limit = 30) {
         try {
             const db = FirebaseManager.getFirestore();
-            const snapshot = await db.collection(Constants.COLLECTIONS.COURSE_CHATS)
-                .where('lessonId', '==', lessonId)
-                .where('channel', '==', channel)
-                .orderBy('timestamp', 'desc')
+            let query = db.collection(Constants.COLLECTIONS.COURSE_CHATS)
+                .where('channel', '==', channel);
+                
+            if (sessionId) {
+                query = query.where('sessionId', '==', sessionId);
+            } else if (lessonId) {
+                query = query.where('lessonId', '==', lessonId);
+            }
+            
+            const snapshot = await query.orderBy('timestamp', 'desc')
                 .limit(limit)
                 .get();
             return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).reverse();
@@ -63,14 +69,20 @@ export class ChatRepositoryClass {
         }
     }
 
-    onMessagesSnapshot(courseId, lessonId, channel, callback, limit = 30) {
+    onMessagesSnapshot(courseId, lessonId, sessionId, channel, callback, limit = 30) {
         try {
             const db = FirebaseManager.getFirestore();
-            return db.collection(Constants.COLLECTIONS.COURSE_CHATS)
+            let query = db.collection(Constants.COLLECTIONS.COURSE_CHATS)
                 .where('courseId', '==', courseId)
-                .where('lessonId', '==', lessonId)
-                .where('channel', '==', channel)
-                .orderBy('timestamp', 'desc')
+                .where('channel', '==', channel);
+                
+            if (sessionId) {
+                query = query.where('sessionId', '==', sessionId);
+            } else if (lessonId) {
+                query = query.where('lessonId', '==', lessonId);
+            }
+
+            return query.orderBy('timestamp', 'desc')
                 .limit(limit)
                 .onSnapshot(snapshot => {
                     callback(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).reverse());
@@ -82,14 +94,16 @@ export class ChatRepositoryClass {
         }
     }
 
-    onCourseChannelMessagesSnapshot(courseId, lessonId, callback) {
+    onCourseChannelMessagesSnapshot(courseId, lessonId, sessionId, callback) {
         try {
             const db = FirebaseManager.getFirestore();
             let query = db.collection(Constants.COLLECTIONS.COURSES).doc(courseId)
                 .collection(Constants.COLLECTIONS.CHANNEL_MESSAGES);
                 
             // Apply filtering at the database level to prevent data leaks
-            if (lessonId) {
+            if (sessionId) {
+                query = query.where('sessionId', '==', sessionId);
+            } else if (lessonId) {
                 query = query.where('lessonId', '==', lessonId);
             }
             

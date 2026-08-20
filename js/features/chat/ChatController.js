@@ -2,6 +2,7 @@ import { ChatService } from './ChatService.js';
 import { NotificationManager } from '../../features/global/NotificationManager.js';
 import { ChatUI } from './ChatUI.js';
 import { SessionCache } from '../../core/SessionCache.js';
+import { SessionLifecycle } from '../session/SessionLifecycle.js';
 
 /**
  * ChatController.js
@@ -49,15 +50,16 @@ class ChatControllerClass {
             // Store reference so we can unsubscribe on destroy
             this._playLectureUnsub = eventBus.subscribe(Events.PLAY_LECTURE, (lesson) => {
                 if (lesson && lesson.id) {
-                    this.setLessonId(lesson.id);
+                    this.setLessonId(lesson.id, lesson.sessionId);
                 }
             });
         });
     }
 
-    setLessonId(lessonId) {
-        if (this.activeLessonId === lessonId) return;
+    setLessonId(lessonId, sessionId = null) {
+        if (this.activeLessonId === lessonId && this.activeSessionId === sessionId) return;
         this.activeLessonId = lessonId;
+        this.activeSessionId = sessionId;
         
         // Restore messages from Session Cache or initialize empty
         this.cache.messages = SessionCache.getLessonCache(lessonId).chat;
@@ -100,6 +102,7 @@ class ChatControllerClass {
         this.channelUnsubscribe = ChatService.subscribeToChannel(
             this.engine.courseId,
             lessonId, 
+            this.activeSessionId,
             channelName, 
             limit, 
             (messages) => this.handleNewMessages(channelName, messages)
@@ -207,6 +210,7 @@ class ChatControllerClass {
                 await ChatService.sendMessage(
                     this.engine.courseId,
                     lessonId,
+                    this.activeSessionId,
                     this.engine.currentUser.uid,
                     this.engine.currentUser.displayName || this.engine.currentUser.name || 'مستخدم',
                     this.engine.currentUser.role || 'student',
@@ -214,6 +218,17 @@ class ChatControllerClass {
                     channel,
                     replyToId
                 );
+                
+                // Analytics Hook (Phase 3.6)
+                if (this.engine.sessionId) {
+                    SessionLifecycle.incrementAnalytics(this.engine.courseId, this.engine.sessionId, 'messagesCount').catch(() => {});
+                    SessionLifecycle.logEvent(this.engine.courseId, this.engine.sessionId, {
+                        type: 'chat_message',
+                        userId: this.engine.currentUser.uid,
+                        userName: this.engine.currentUser.displayName || this.engine.currentUser.name || 'مستخدم',
+                        description: `أرسل رسالة في المحادثة`
+                    }).catch(() => {});
+                }
             } catch (error) {
                 // Revert optimistic message on failure
                 this.cache.messages[channel] = this.cache.messages[channel].filter(m => m.id !== tempId);

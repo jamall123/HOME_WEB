@@ -124,6 +124,42 @@ export class ArchiveManagerClass {
         // Note: Chat messages and Resources are automatically handled 
         // by ChatController and ResourceManager listening to PLAY_LECTURE.
 
+        // Restore Slides Snapshot if available
+        if (archiveData.sessionData && archiveData.sessionData.slides) {
+            const slideData = archiveData.sessionData.slides;
+            this.engine.roomState.updateState({
+                room: {
+                    mode: slideData.pdfUrl ? 'slides' : 'video' // Default to slides if pdf exists
+                },
+                presentation: {
+                    videoUrl: slideData.pdfUrl || null,
+                    currentSlideUrl: slideData.currentSlide || 1
+                },
+                permissions: {
+                    isReadOnly: true
+                }
+            });
+            
+            // Wait a moment for rendering, then update the PDF viewer if slides mode
+            if (slideData.pdfUrl) {
+                setTimeout(() => {
+                    const pdfViewer = document.getElementById('pdf-viewer-frame');
+                    if (pdfViewer && pdfViewer.contentWindow) {
+                        pdfViewer.contentWindow.postMessage({
+                            type: 'jump_to',
+                            page: slideData.currentSlide || 1
+                        }, '*');
+                    }
+                }, 1000);
+            }
+        } else {
+             this.engine.roomState.updateState({
+                 permissions: {
+                     isReadOnly: true
+                 }
+             });
+        }
+
         // Reset to first tab
         this.switchArchiveTab('video');
     }

@@ -15,6 +15,7 @@ export const TeachingRenderer = {
             channelLayer: document.getElementById('layer-channel'),
             audioLayer: document.getElementById('layer-audio-only'),
             linkLayer: document.getElementById('layer-link'),   // BUG FIX #3
+            processingLayer: document.getElementById('layer-processing'),
             playerVideo: document.getElementById('player-video'),
             playerLink: document.getElementById('player-link'), // BUG FIX #3
             slidesContainer: document.getElementById('slides-container'),
@@ -43,11 +44,8 @@ export const TeachingRenderer = {
             this.elements.playerVideo.pause();
         }
 
-        // Handle Low Bandwidth Override
-        if (isLowBandwidth && (mode === 'video' || mode === 'link')) {
-            this.elements.audioLayer.classList.add('active');
-            return;
-        }
+        // BUG FIX #4: Real data saver no longer forces audio mode.
+        // Data saver is now implemented in MediaEngine (Agora) and Firebase.
 
         // Activate specific layer
         switch (mode) {
@@ -69,6 +67,9 @@ export const TeachingRenderer = {
                 break;
             case 'audio':
                 if (this.elements.audioLayer) this.elements.audioLayer.classList.add('active');
+                break;
+            case 'processing':
+                if (this.elements.processingLayer) this.elements.processingLayer.classList.add('active');
                 break;
             default:
                 if (this.elements.videoLayer) this.elements.videoLayer.classList.add('active');

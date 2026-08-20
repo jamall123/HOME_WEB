@@ -4,10 +4,10 @@ export class RoomState {
             room: {
                 mode: 'video', // video, slides, channel, audio, link
                 isLive: false,
-                title: '',
                 description: '',
                 instructor: null,
-                onlineCount: 0
+                onlineCount: 0,
+                uniqueAttendees: []
             },
             presentation: {
                 videoUrl: null,

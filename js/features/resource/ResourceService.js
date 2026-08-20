@@ -12,7 +12,7 @@ export class ResourceServiceClass {
         this.activeUploadTasks = new Map();
     }
 
-    async uploadFile(courseId, lessonId, lessonTitle, file, onStateChange) {
+    async uploadFile(courseId, lessonId, sessionId, lessonTitle, file, onStateChange) {
         // 1. Validation
         const validation = StorageValidator.validate(file);
         if (!validation.valid) {
@@ -72,6 +72,20 @@ export class ResourceServiceClass {
                 });
 
                 downloadUrl = await finalSnapshot.ref.getDownloadURL();
+                // 7. Write to Firestore (Resource document)
+                await MediaRepository.saveResourceMetadata({
+                    id: resourceId,
+                    courseId,
+                    lessonId,
+                    sessionId,
+                    title: file.name,
+                    lessonTitle: lessonTitle || 'ملفات عامة',
+                    fileName: finalFile.name,
+                    originalFileName: file.name,
+                    mimeType: finalFile.type,
+                    size: finalFile.size,
+                    originalSize: file.size,
+                });
             }
 
             // 6. Save to Firestore (via OfflineSyncEngine)
@@ -79,6 +93,7 @@ export class ResourceServiceClass {
                 resourceId: resourceId,
                 courseId: courseId,
                 lessonId: lessonId || 'global',
+                sessionId: sessionId,
                 lessonTitle: lessonTitle || '',
                 fileName: finalFile.name,
                 originalFileName: file.name,
@@ -144,18 +159,18 @@ export class ResourceServiceClass {
         }
     }
 
-    async getResources(courseId, lessonId = null) {
+    async getResources(courseId, lessonId = null, sessionId = null) {
         try {
-            return await MediaRepository.getResourcesByCourse(courseId, lessonId);
+            return await MediaRepository.getResourcesByCourse(courseId, lessonId, sessionId);
         } catch (error) {
             console.error("[ResourceService] Failed to get resources:", error);
             return [];
         }
     }
 
-    subscribeToResources(courseId, lessonId, callback) {
+    subscribeToResources(courseId, lessonId, sessionId, callback) {
         try {
-            return MediaRepository.subscribeToResources(courseId, lessonId, callback);
+            return MediaRepository.subscribeToResources(courseId, lessonId, sessionId, callback);
         } catch (error) {
             console.error("[ResourceService] Failed to subscribe to resources:", error);
             return () => {};

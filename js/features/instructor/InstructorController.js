@@ -270,6 +270,77 @@ class InstructorControllerClass {
         if (previewEl) previewEl.pause();
     }
 
+    // --- Session Lifecycle Management ---
+    
+    async startSession() {
+        try {
+            const { SessionManager } = await import('../session/SessionManager.js');
+            const { SessionLifecycle } = await import('../session/SessionLifecycle.js');
+            // If the session is pending, we need to create it first.
+            // But CurriculumController sets currentLessonId.
+            const lessonId = this.engine.currentLessonId;
+            if (!lessonId) throw new Error("No lesson selected");
+
+            // Check if it already has a session
+            if (!this.engine.sessionId) {
+                // We need to create a new session
+                // We can fetch lesson metadata if needed, but for now just pass title
+                const sessionId = await SessionManager.createSession(this.engine.courseId, lessonId, {
+                    title: this.engine.currentLessonTitle || 'New Lesson',
+                    instructorId: AuthController.getCurrentUser()?.uid
+                });
+                await SessionManager.startSession(this.engine.courseId, sessionId);
+                this.engine.sessionId = sessionId;
+                NotificationManager.show('تم إنشاء وبدء الجلسة بنجاح', 'success');
+            } else {
+                await SessionManager.startSession(this.engine.courseId, this.engine.sessionId);
+                this._wasBroadcastingAtSomePoint = false; // Reset tracker
+                NotificationManager.show('تم بدء الجلسة بنجاح', 'success');
+            }
+        } catch(e) {
+            console.error('[InstructorController] Failed to start session:', e);
+            NotificationManager.show('تعذر بدء الجلسة: ' + e.message, 'error');
+            throw e;
+        }
+    }
+
+    async endSession() {
+        try {
+            const { SessionManager } = await import('../session/SessionManager.js');
+            const { SessionLifecycle } = await import('../session/SessionLifecycle.js');
+            if (!this.engine.sessionId) throw new Error("No active session");
+            
+            // First stop Agora if active
+            await this.stopAgoraLive().catch(() => {}); // ignore if not active
+            
+            // Collect Archive Snapshot
+            const state = this.engine.roomState.state;
+            const uniqueAttendees = state.room.uniqueAttendees || [];
+            
+            await SessionManager.endSession(
+                this.engine.courseId, 
+                this.engine.sessionId, 
+                {
+                    // Complete Archiving Snapshot
+                    slidesSnapshot: {
+                        currentSlide: parseInt(document.getElementById('current-slide-index')?.innerText || 1),
+                        pdfUrl: state.presentation.videoUrl // Actually PDF url is here when mode is slides
+                    },
+                    attendance: uniqueAttendees,
+                    analytics: {
+                        // Any extra analytics you want to snapshot
+                    }
+                },
+                this._wasBroadcastingAtSomePoint // requiresProcessing if broadcast occurred
+            );
+            NotificationManager.show('تم إنهاء الجلسة وحفظ الأرشيف بنجاح', 'success');
+        } catch(e) {
+            console.error('[InstructorController] Failed to end session:', e);
+            NotificationManager.show('تعذر إنهاء الجلسة: ' + e.message, 'error');
+            throw e;
+        }
+    }
+
     async startAgoraLive() {
         try {
             
@@ -277,6 +348,7 @@ class InstructorControllerClass {
             await MediaEngine.startLiveWebRTC(this.engine.courseId);
             // Only broadcast mode change after Agora is up and running
             await TeachingModes.setMode('live', { isLive: true });
+            this._wasBroadcastingAtSomePoint = true;
         } catch(e) {
             console.error('[InstructorController] Failed to start live stream:', e);
             
@@ -458,6 +530,22 @@ class InstructorControllerClass {
             layout: layout,
             audioStream: this.isSlidesAudioActive || false
         });
+
+        // Add analytics and timeline tracking
+        if (this.engine && this.engine.sessionId) {
+            try {
+                const { SessionLifecycle } = await import('../session/SessionLifecycle.js');
+                await SessionLifecycle.incrementAnalytics(this.engine.courseId, this.engine.sessionId, 'slidesCount');
+                await SessionLifecycle.logEvent(
+                    this.engine.courseId, 
+                    this.engine.sessionId, 
+                    'SLIDES_PRESENTED', 
+                    `Instructor presented ${this.selectedSlides.length} slides.`
+                );
+            } catch (e) {
+                console.warn('Failed to log slides analytics', e);
+            }
+        }
     }
 
     async startSlidesAudio() {

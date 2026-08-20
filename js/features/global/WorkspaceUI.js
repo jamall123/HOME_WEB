@@ -177,10 +177,18 @@ export const WorkspaceUI = {
             if (panel) panel.addEventListener('click', e => e.stopPropagation());
         });
 
-        // Hide mobile overlay when resizing to desktop
+        // Hide mobile overlay when resizing to desktop, and sync layout state
         window.addEventListener('resize', () => {
-            if (!isMobile() && (this._mobileSidebarOpen || this._mobileChatOpen)) {
+            const currentlyMobile = isMobile();
+            if (!currentlyMobile && (this._mobileSidebarOpen || this._mobileChatOpen)) {
                 this._closeAllMobilePanels();
+            }
+            // Auto-open sidebars on desktop if they were closed by mobile state
+            if (!currentlyMobile && this.engine) {
+                const layout = this.engine.state.layout;
+                if (!layout.sidebarOpen || !layout.chatOpen) {
+                    this.engine.updateState({ layout: { sidebarOpen: true, chatOpen: true } });
+                }
             }
         });
     },
@@ -199,25 +207,20 @@ export const WorkspaceUI = {
             return;
         }
 
-        // Desktop grid column toggling
+        // Desktop grid column toggling: Desktop should ALWAYS have both sidebars open 
+        // since toggle buttons are hidden on large screens.
         if (this.elements.panelCurriculum) {
-            if (layoutState.sidebarOpen) {
-                this.elements.panelCurriculum.classList.remove('d-desktop-none');
-                if (this.elements.workspace) this.elements.workspace.classList.remove('hide-curriculum');
-            } else {
-                this.elements.panelCurriculum.classList.add('d-desktop-none');
-                if (this.elements.workspace) this.elements.workspace.classList.add('hide-curriculum');
-            }
+            this.elements.panelCurriculum.classList.remove('d-desktop-none');
+            if (this.elements.workspace) this.elements.workspace.classList.remove('hide-curriculum');
         }
 
         if (this.elements.panelChat) {
-            if (layoutState.chatOpen) {
-                this.elements.panelChat.classList.remove('d-desktop-none');
-                if (this.elements.workspace) this.elements.workspace.classList.remove('hide-chat');
-            } else {
-                this.elements.panelChat.classList.add('d-desktop-none');
-                if (this.elements.workspace) this.elements.workspace.classList.add('hide-chat');
-            }
+            this.elements.panelChat.classList.remove('d-desktop-none');
+            if (this.elements.workspace) this.elements.workspace.classList.remove('hide-chat');
+        }
+        
+        if (this.elements.workspace) {
+            this.elements.workspace.classList.remove('hide-all');
         }
     }
 };

@@ -350,15 +350,15 @@ class CurriculumControllerClass {
             if (lesson) {
                 try {
                     // Ensure the previous session is fully destroyed before opening the new one
-                    const { RoomEngine } = await import('../../features/room/RoomController.js');
-                    if (RoomEngine && typeof RoomEngine.destroyRoomSession === 'function') {
-                        await RoomEngine.destroyRoomSession(true);
+                    const { RoomController } = await import('../room/RoomController.js');
+                    if (RoomController && typeof RoomController.destroyRoomSession === 'function') {
+                        await RoomController.destroyRoomSession(true);
                     }
 
-                    // Switch the session globally
-                    await SessionManager.switchSession(this.courseId, lessonId);
+                    // Switch the session globally using the new SessionManager
+                    const { SessionManager } = await import('../session/SessionManager.js');
+                    await SessionManager.switchLessonSession(this.courseId, { ...lesson, autoResume });
 
-                    eventBus.emit(Events.PLAY_LECTURE, { ...lesson, autoResume });
                 } catch (error) {
                     console.error("[CurriculumController] Failed to transition session:", error);
                 }
@@ -370,6 +370,7 @@ class CurriculumControllerClass {
             this.isSwitchingLesson = false;
         }
     }
+
 
     searchCurriculum(query) {
         this.cache.searchQuery = query.toLowerCase();

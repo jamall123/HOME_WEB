@@ -93,13 +93,14 @@ export class MediaRepositoryClass {
         }
     }
 
-    async getResourcesByCourse(courseId, lessonId = null) {
+    async getResourcesByCourse(courseId, lessonId = null, sessionId = null) {
         try {
             const db = FirebaseManager.getFirestore();
             let query = db.collection(Constants.COLLECTIONS.LESSON_RESOURCES)
                 .where('courseId', '==', courseId)
                 .where('status', '==', 'active');
-            if (lessonId) query = query.where('lessonId', '==', lessonId);
+            // We do not filter by lessonId/sessionId at DB level for full backwards compatibility
+            // Client-side filtering will handle this.
             const snap = await query.orderBy('createdAt', 'desc').get();
             return snap.docs.map(d => d.data());
         } catch (error) {
@@ -107,7 +108,7 @@ export class MediaRepositoryClass {
         }
     }
 
-    subscribeToResources(courseId, lessonId, callback) {
+    subscribeToResources(courseId, lessonId, sessionId, callback) {
         try {
             const db = FirebaseManager.getFirestore();
             let query = db.collection(Constants.COLLECTIONS.LESSON_RESOURCES)

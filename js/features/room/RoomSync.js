@@ -42,19 +42,66 @@ export class RoomSync {
         this.listeners.eventPlayLecture = eventBus.subscribe(Events.PLAY_LECTURE, (lesson) => {
             if (lesson && lesson.id) {
                 this.lessonId = lesson.id;
+                this.sessionId = lesson.sessionId || null;
                 this.sessionToken = SessionManager.sessionToken;
-                this.subscribeToChannelMessages(lesson.id);
-                this.subscribeToPresence(lesson.id);
+                this.subscribeToChannelMessages(this.lessonId, this.sessionId);
+                this.subscribeToPresence(this.lessonId);
+                this.subscribeToRealtimeSessionLifecycle(this.sessionId);
             }
         });
 
         // 3. Handle initial load if active lesson already set
         if (this.lessonId !== 'global') {
-            this.subscribeToChannelMessages(this.lessonId);
+            this.subscribeToChannelMessages(this.lessonId, this.sessionId);
             this.subscribeToPresence(this.lessonId);
+            this.subscribeToRealtimeSessionLifecycle(this.sessionId);
         } else {
             this.subscribeToPresence(this.lessonId);
         }
+    }
+
+    subscribeToRealtimeSessionLifecycle(sessionId) {
+        if (this.listeners.sessionLifecycle) {
+            this.listeners.sessionLifecycle();
+            this.listeners.sessionLifecycle = null;
+        }
+
+        if (!sessionId || this.isInstructor) return;
+
+        // Listen directly to the session document for instant ReadOnly toggle
+        import('../../repositories/LessonSessionRepository.js').then(({ LessonSessionRepository }) => {
+            const db = window.FirebaseManager.getFirestore();
+            this.listeners.sessionLifecycle = db.collection('courses').doc(this.courseId)
+                .collection('lesson_sessions').doc(sessionId)
+                .onSnapshot(doc => {
+                    if (doc.exists) {
+                        const data = doc.data();
+                        const isProcessing = data.status === 'processing_recording';
+                        const isCompleted = data.status === 'completed' || isProcessing || data.status === 'archived';
+                        
+                        this.roomState.updateState({
+                            room: { isReadOnly: isCompleted }
+                        });
+                        
+                        // Force chat/resources lock if completed
+                        if (isCompleted) {
+                            this.roomState.updateState({
+                                permissions: { chatLocked: true, resourcesLocked: true }
+                            });
+                        }
+
+                        if (isProcessing) {
+                            this.roomState.updateState({
+                                presentation: { mode: 'processing' }
+                            });
+                        } else if (data.status === 'completed' && data.videoUrl) {
+                            this.roomState.updateState({
+                                presentation: { mode: 'video', videoUrl: data.videoUrl }
+                            });
+                        }
+                    }
+                });
+        });
     }
 
     subscribeToRoomSession() {
@@ -124,7 +171,13 @@ export class RoomSync {
             // Filter to users with a recent heartbeat (last 90 seconds)
             const now = Date.now();
             let activeCount = 0;
+            const uniqueAttendeesSet = new Set(this.roomState.state.room.uniqueAttendees || []);
+            
             users.forEach(data => {
+                if (data.userId) {
+                    uniqueAttendeesSet.add(data.userId);
+                }
+                
                 if (data.lastSeen) {
                     const lastSeenMs = data.lastSeen.toMillis ? data.lastSeen.toMillis() : (typeof data.lastSeen === 'number' ? data.lastSeen : now);
                     if ((now - lastSeenMs) < 90000) activeCount++;
@@ -134,19 +187,22 @@ export class RoomSync {
             });
 
             this.roomState.updateState({
-                room: { onlineCount: activeCount }
+                room: { 
+                    onlineCount: activeCount,
+                    uniqueAttendees: Array.from(uniqueAttendeesSet)
+                }
             });
         });
     }
 
-    subscribeToChannelMessages(lessonId) {
+    subscribeToChannelMessages(lessonId, sessionId = null) {
         if (this.listeners.channel) {
             this.listeners.channel(); // Unsubscribe from previous
         }
 
         this.roomState.updateState({ chat: { clearMessages: Date.now() } });
 
-        this.listeners.channel = ChatRepository.onCourseChannelMessagesSnapshot(this.courseId, lessonId, docChanges => {
+        this.listeners.channel = ChatRepository.onCourseChannelMessagesSnapshot(this.courseId, lessonId, sessionId, docChanges => {
             if (!SessionManager.isValidSession(this.sessionToken)) return;
 
             docChanges.forEach(change => {

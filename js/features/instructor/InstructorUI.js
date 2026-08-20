@@ -175,16 +175,17 @@ export class InstructorUIClass {
                         <!-- Stats Strip -->
                         <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.03); padding: 0.75rem 1rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06);">
                             <div>
-                                <div style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.2rem;">متصل الآن</div>
-                                <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                    <div style="width: 8px; height: 8px; background: #10b981; border-radius: 50%; box-shadow: 0 0 8px #10b981; animation: pulse 2s infinite;"></div>
-                                    <span id="inst-stat-online" style="font-size: 1.5rem; font-weight: bold; color: white; line-height: 1;">0</span>
-                                    <span style="color: var(--text-secondary); font-size: 0.82rem;">طالب</span>
-                                </div>
+                                <div style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.2rem;">حالة الدرس</div>
+                                <div id="inst-session-status" style="font-size: 0.9rem; font-weight: bold; color: white;">لم يبدأ</div>
                             </div>
-                            <button class="btn btn-danger btn-sm" onclick="window.InstructorAPI.endCurrentLesson()" style="border-radius: 8px; font-size: 0.8rem; padding: 0.4rem 0.8rem;">
-                                <i class="fas fa-flag-checkered"></i> إنهاء الدرس
-                            </button>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <button id="btn-start-lesson" class="btn btn-success btn-sm" onclick="window.InstructorAPI.startCurrentLesson()" style="border-radius: 8px; font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+                                    <i class="fas fa-play"></i> بدء الدرس
+                                </button>
+                                <button id="btn-end-lesson" class="btn btn-danger btn-sm" onclick="window.InstructorAPI.endCurrentLesson()" style="display:none; border-radius: 8px; font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+                                    <i class="fas fa-flag-checkered"></i> إنهاء الدرس
+                                </button>
+                            </div>
                         </div>
 
                         <!-- ══ Teaching Mode Selector ══ -->
@@ -664,7 +665,9 @@ export class InstructorUIClass {
                 // Show profiling metrics notification to instructor (for auditing/debugging)
                 const m = payload.metrics;
                 const msg = `زمن فتح الكاميرا: ${m.camTime.toFixed(0)}ms | الاتصال: ${m.joinTime.toFixed(0)}ms | النشر: ${m.publishTime.toFixed(0)}ms`;
-                NotificationManager.show(msg, 'info', 5000);
+                if (window.NotificationManager) {
+                    window.NotificationManager.show(msg, 'info', 5000);
+                }
             });
         });
 
@@ -672,7 +675,27 @@ export class InstructorUIClass {
         window.InstructorAPI = {
 
             // Mode switch
-            setMode: (mode) => {
+            startCurrentLesson: async () => {
+                const btn = document.getElementById('btn-start-lesson');
+                if (btn) btn.disabled = true;
+                try {
+                    await this.controller.startSession();
+                    document.getElementById('btn-start-lesson').style.display = 'none';
+                    document.getElementById('btn-end-lesson').style.display = 'block';
+                    document.getElementById('inst-session-status').innerText = 'قيد التقدم';
+                } catch (e) {
+                    if (btn) btn.disabled = false;
+                }
+            },
+            endCurrentLesson: async () => {
+                if (confirm('هل أنت متأكد أنك تريد إنهاء هذا الدرس؟ لا يمكن التراجع عن هذا الإجراء.')) {
+                    await this.controller.endSession();
+                    document.getElementById('btn-end-lesson').style.display = 'none';
+                    document.getElementById('inst-session-status').innerText = 'مكتمل';
+                    document.getElementById('inst-session-status').style.color = '#f87171';
+                }
+            },
+            setMode: async (mode) => {
                 this.controller.setTeachingMode(mode);
                 this._switchModeWorkspace(mode);
                 this._updateFloatBar(mode);

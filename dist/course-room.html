@@ -120,6 +120,9 @@
 
         /* ── Live Layer ── */
         #layer-live { background: #000; }
+        #layer-processing { background: #080f1e; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; gap: 1rem; }
+        .spinner { width: 40px; height: 40px; border: 4px solid rgba(255, 255, 255, 0.3); border-radius: 50%; border-top-color: #3b82f6; animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
         #agora-live-container { width: 100%; height: 100%; }
 
         /* ── Video Layer ── */
@@ -129,12 +132,14 @@
         /* ── Instructor Mode Workspace Animation ── */
         @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
     </style>
-  <script type="module" crossorigin src="/assets/courseRoom-D3pTIntN.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/CourseRepository-DxgG8pRs.js">
+  <script type="module" crossorigin src="/assets/courseRoom-C1ZIBPDr.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-BQ-_32WO.js">
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-CWIbYaaI.js">
   <link rel="modulepreload" crossorigin href="/assets/firebase-config-O9dhgEJX.js">
-  <link rel="modulepreload" crossorigin href="/assets/OfflineSyncEngine-C3S8NSms.js">
-  <link rel="modulepreload" crossorigin href="/assets/UserRepository-CrIMWV5M.js">
+  <link rel="modulepreload" crossorigin href="/assets/CourseRepository-DVqoXJ33.js">
+  <link rel="modulepreload" crossorigin href="/assets/OfflineSyncEngine-DBwsz3Jm.js">
+  <link rel="modulepreload" crossorigin href="/assets/UserRepository-D9KquNa8.js">
+  <link rel="modulepreload" crossorigin href="/assets/LessonSessionRepository-D9ndsuHe.js">
   <link rel="stylesheet" crossorigin href="/assets/courseRoom-BAABH9uW.css">
   <link rel="stylesheet" crossorigin href="/assets/sudanFree-RZcwPleV.css">
 </head>
@@ -345,6 +350,13 @@
                     <!-- ════════════════════════════════════════════
                          RENDERER LAYERS — one per teaching mode
                          ════════════════════════════════════════════ -->
+
+                    <!-- ── PROCESSING LAYER ── -->
+                    <div id="layer-processing" class="renderer-layer">
+                        <div class="spinner"></div>
+                        <h3 style="margin: 0; font-size: 1.25rem;">جاري معالجة تسجيل المحاضرة...</h3>
+                        <p style="margin: 0; color: #94a3b8; font-size: 0.95rem;">يرجى الانتظار، ستكون المحاضرة المسجلة متاحة قريباً.</p>
+                    </div>
 
                     <!-- ── VIDEO LAYER ── -->
                     <div id="layer-video" class="renderer-layer">

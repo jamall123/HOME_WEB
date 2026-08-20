@@ -12,6 +12,7 @@ import { CurriculumController } from '../curriculum/index.js';
 import { eventBus, Events } from '../../core/EventBus.js';
 import { CurriculumRepository } from '../../repositories/CurriculumRepository.js';
 import { ChatRepository } from '../../repositories/ChatRepository.js';
+import { LessonSessionRepository } from '../../repositories/LessonSessionRepository.js';
 import { ResourceService } from '../resource/ResourceService.js';
 
 export class ArchiveControllerClass {
@@ -78,8 +79,13 @@ export class ArchiveControllerClass {
                     return res.lessonId === lessonId;
                 });
             }
+            // Fetch Session Metadata (Snapshot)
+            let sessionData = null;
+            if (lessonId && this.engine?.courseId) {
+                sessionData = await LessonSessionRepository.getSession(this.engine.courseId, lessonId);
+            }
 
-            return { messages, resources };
+            return { messages, resources, sessionData };
         } catch (error) {
             console.error("Failed to load archive data", error);
             return null;

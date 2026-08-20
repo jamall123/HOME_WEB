@@ -12,12 +12,12 @@ class ChatServiceClass {
     /**
      * Subscribe to a specific channel's messages with pagination.
      */
-    subscribeToChannel(courseId, lessonId, channel, limit, onSnapshotCallback) {
+    subscribeToChannel(courseId, lessonId, sessionId, channel, limit, onSnapshotCallback) {
         if (this.unsubscribeFunctions[channel]) {
             this.unsubscribeFunctions[channel]();
         }
 
-        this.unsubscribeFunctions[channel] = ChatRepository.onMessagesSnapshot(courseId, lessonId, channel, onSnapshotCallback, limit);
+        this.unsubscribeFunctions[channel] = ChatRepository.onMessagesSnapshot(courseId, lessonId, sessionId, channel, onSnapshotCallback, limit);
         return this.unsubscribeFunctions[channel];
     }
 
@@ -26,11 +26,12 @@ class ChatServiceClass {
         this.unsubscribeFunctions = {};
     }
 
-    async sendMessage(courseId, lessonId, userId, userName, role, text, channel, replyToId = null) {
+    async sendMessage(courseId, lessonId, sessionId, userId, userName, role, text, channel, replyToId = null) {
         try {
             await ChatRepository.sendMessage({
                 courseId,
                 lessonId,
+                sessionId,
                 userId,
                 userName,
                 role,

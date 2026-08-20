@@ -5,6 +5,8 @@
 import { NotificationManager } from '../../features/global/NotificationManager.js';
 import { RoomRepository } from '../../repositories/RoomRepository.js';
 
+import { SessionManager } from '../../core/SessionManager.js';
+import { SessionLifecycle } from '../session/SessionLifecycle.js';
 import { eventBus, Events } from '../../core/EventBus.js';
 import { CurriculumProgress } from '../curriculum/index.js';
 
@@ -116,9 +118,16 @@ export class RoomEvents {
                     network: { lowBandwidth: !this.roomState.state.network.lowBandwidth }
                 });
                 
-                if (this.roomState.state.network.lowBandwidth) {
+                const isEnabled = this.roomState.state.network.lowBandwidth;
+                
+                // Toggle data saver in MediaEngine
+                import('../../features/media/MediaEngine.js').then(({ MediaEngine }) => {
+                    MediaEngine.toggleDataSaver(isEnabled);
+                });
+                
+                if (isEnabled) {
                     btnLowBandwidth.classList.add('active');
-                    NotificationManager.show('تم تفعيل وضع توفير البيانات', 'success');
+                    NotificationManager.show('تم تفعيل وضع توفير البيانات (تقليل جودة البث)', 'success');
                 } else {
                     btnLowBandwidth.classList.remove('active');
                     NotificationManager.show('تم إيقاف وضع توفير البيانات', 'info');
@@ -152,6 +161,16 @@ export class RoomEvents {
                     NotificationManager.show('تم إرسال طلب الكلام. انتظر موافقة المدرب.', 'info');
                     try {
                         await RoomRepository.requestMic(this.courseId, this.currentUser);
+                        const sessionId = SessionManager.getSessionId();
+                        if (sessionId) {
+                            SessionLifecycle.incrementAnalytics(this.courseId, sessionId, 'raisedHandsCount').catch(() => {});
+                            SessionLifecycle.logEvent(this.courseId, sessionId, {
+                                type: 'hand_raise',
+                                userId: this.currentUser.uid,
+                                userName: this.currentUser.displayName || this.currentUser.name || 'طالب',
+                                description: 'رفع يده للمشاركة'
+                            }).catch(() => {});
+                        }
                     } catch(e) {
                         console.warn('handRaise write error', e);
                         studentMicBtn.classList.remove('requesting');

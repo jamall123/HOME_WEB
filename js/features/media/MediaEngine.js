@@ -415,27 +415,9 @@ export const MediaEngine = {
             const btnStopAgora = document.getElementById('btn-stop-agora');
             if (btnStopAgora) btnStopAgora.style.display = 'block';
             
-            // Setup Local Recording
-            try {
-                const audioTrack = instance.localTracks.audio.getMediaStreamTrack();
-                const videoTrack = instance.localTracks.video.getMediaStreamTrack();
-                const stream = new MediaStream([audioTrack, videoTrack]);
-                
-                this.mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8,opus' });
-                this.recordedChunks = [];
-                
-                this.mediaRecorder.ondataavailable = (event) => {
-                    if (event.data && event.data.size > 0) {
-                        this.recordedChunks.push(event.data);
-                    }
-                };
-                
-                this.mediaRecorder.start(1000); // chunk every second
-                console.log("[MediaEngine] Local recording started");
-                NotificationManager.show('بدأ تسجيل المحاضرة تلقائياً', 'info');
-            } catch (recErr) {
-                console.warn("[MediaEngine] Failed to start local recording:", recErr);
-            }
+            // Setup Local Recording (REMOVED in favor of Cloud Recording)
+            console.log("[MediaEngine] Cloud recording will be handled by backend upon session completion.");
+            NotificationManager.show('بث المحاضرة بدأ بنجاح (سيتم المعالجة لاحقاً)', 'info');
             
             this.hideLoader();
             alert('تم بدء البث المباشر بنجاح!');
@@ -500,6 +482,11 @@ export const MediaEngine = {
                     // when this viewer's downlink quality degrades (adaptive bitrate).
                     try {
                         await instance.agoraClient.setStreamFallbackOption(user.uid, 2);
+                        
+                        // Check if Data Saver is currently active
+                        const isLowBandwidth = window.stateStore?.state?.room?.network?.lowBandwidth || false;
+                        const streamType = isLowBandwidth ? 1 : 0;
+                        await instance.agoraClient.setRemoteVideoStreamType(user.uid, streamType);
                     } catch (e) { /* Fallback option not critical if it fails */ }
 
                     const videoTrack = user.videoTrack;
@@ -559,6 +546,28 @@ export const MediaEngine = {
         } catch (error) {
             console.error("[MediaEngine] Failed to join live stream:", error);
             if (instance) instance.joinedChannel = null;
+        }
+    },
+
+    async toggleDataSaver(enabled) {
+        const sessionId = window.SessionManager?.getSessionId() || (window.CurriculumController && window.CurriculumController.cache?.currentLessonId);
+        const instance = this.getInstance(sessionId);
+        if (!instance || !instance.agoraClient) return;
+
+        console.log(`[MediaEngine] Toggling data saver (Low Bandwidth). Enabled: ${enabled}`);
+        const streamType = enabled ? 1 : 0;
+
+        // Loop through all subscribed remote users and update their stream type
+        if (instance.agoraClient.remoteUsers) {
+            for (const user of instance.agoraClient.remoteUsers) {
+                if (user.videoTrack) {
+                    try {
+                        await instance.agoraClient.setRemoteVideoStreamType(user.uid, streamType);
+                    } catch (e) {
+                        console.warn(`[MediaEngine] Failed to set stream type for user ${user.uid}:`, e);
+                    }
+                }
+            }
         }
     },
     
@@ -691,27 +700,29 @@ export const MediaEngine = {
         const instance = this.getInstance(sessionId);
         if (!instance) return;
 
-        // ── 1. Stop the local recording ──────────────────────────────────────────
-        const saveRecording = () => new Promise(resolve => {
-            if (!this.mediaRecorder || this.mediaRecorder.state === 'inactive') {
-                resolve(null);
-                return;
-            }
-            this.mediaRecorder.onstop = async () => {
-                try {
-                    const blob = new Blob(this.recordedChunks, { type: 'video/webm' });
-                    this.recordedChunks = [];
-                    resolve(blob);
-                } catch (e) {
-                    console.error('[MediaEngine] Failed to build recording blob:', e);
-                    resolve(null);
-                }
-            };
-            this.mediaRecorder.stop();
-        });
-
-        const recordingBlob = await saveRecording();
-        this.mediaRecorder = null;
+        // ── 1. Trigger Cloud Recording Processing ────────────────────────
+        // In production, this would call a Firebase Cloud Function.
+        // We mock it here for Phase 4.
+        try {
+            console.log(`[MediaEngine] Calling backend to process recording for session ${sessionId}...`);
+            // Mock delay
+            setTimeout(async () => {
+                console.log(`[MediaEngine] Backend finished processing recording for session ${sessionId}.`);
+                // Simulate updating the session document to "completed" and attaching the video URL
+                const { SessionLifecycle, SessionStatus } = await import('../session/SessionLifecycle.js');
+                const { LessonSessionRepository } = await import('../../repositories/LessonSessionRepository.js');
+                
+                await LessonSessionRepository.updateSession(courseId, sessionId, {
+                    videoUrl: 'https://example.com/mock-video.mp4',
+                    duration: 3600 // mock 1 hour
+                });
+                await SessionLifecycle.transitionState(courseId, sessionId, SessionStatus.COMPLETED);
+                
+                NotificationManager.show('✅ تمت معالجة الفيديو بنجاح وأصبح متاحاً للطلاب', 'success');
+            }, 5000); // 5 seconds mock processing time
+        } catch (err) {
+            console.error('[MediaEngine] Error calling recording processor:', err);
+        }
 
         // ── 2. Stop Agora tracks ─────────────────────────────────────────────────
         if (instance.localTracks.audio) {
@@ -740,28 +751,7 @@ export const MediaEngine = {
         if (btnStartAgora) btnStartAgora.style.display = 'block';
         const btnStopAgora = document.getElementById('btn-stop-agora');
         if (btnStopAgora) btnStopAgora.style.display = 'none';
-        // ── 3. Upload recording and link to current lesson ────────────────────────
-        if (recordingBlob) {
-            NotificationManager.show('جاري رفع تسجيل المحاضرة... انتظر لحظة', 'info', 8000);
-
-            try {
-                const lessonId = CurriculumController.cache?.currentLessonId;
-
-                const timestamp = Date.now();
-                const downloadUrl = await MediaRepository.uploadRecording(courseId, lessonId, timestamp, recordingBlob);
-
-                // Attach recording to the lesson document as a resource
-                if (lessonId) {
-                    await MediaRepository.attachRecordingToLesson(lessonId, downloadUrl, timestamp);
-                    console.log('[MediaEngine] Recording saved to lesson:', lessonId, downloadUrl);
-                }
-
-                NotificationManager.show('✅ تم حفظ تسجيل المحاضرة ورفعه للطلاب!', 'success', 6000);
-            } catch (uploadErr) {
-                console.error('[MediaEngine] Failed to upload recording:', uploadErr);
-                NotificationManager.show('⚠️ فشل رفع التسجيل. تحقق من الاتصال.', 'warning', 6000);
-            }
-        }
+        // ── 3. (REMOVED) Upload recording - Now handled by Backend ──
 
         NotificationManager.show('تم إنهاء البث المباشر', 'info');
     },
