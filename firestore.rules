@@ -21,7 +21,11 @@ service cloud.firestore {
           request.auth.token.email == 'admin@sudanfree.com' ||
           request.auth.token.email == 'ja1827082@gmail.com' ||
           request.auth.token.email.matches('.*@jhome\\.com')
-        ));
+        )) ||
+        // Database check fallback for dynamically created admins without custom claims
+        (isSignedIn() && 
+         exists(path("/databases/" + database + "/documents/users/" + request.auth.uid)) && 
+         get(path("/databases/" + database + "/documents/users/" + request.auth.uid)).data.role == 'admin');
     }
 
     function isInstructorRole() {
