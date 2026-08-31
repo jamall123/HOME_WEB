@@ -158,7 +158,9 @@ class RoomControllerClass {
         // Read lessonId from URL for initial tab session
         const params = new URLSearchParams(window.location.search);
         const urlLessonId = params.get('lessonId');
-        await SessionManager.createSession(this.courseId, urlLessonId);
+        
+        // Removed unconditional SessionManager.createSession here
+        // to prevent overwriting existing session state on page refresh.
 
         this.roomSync.init(this.courseId, this.isInstructor, this.currentUser);
 
@@ -251,36 +253,6 @@ class RoomControllerClass {
     }
 
     async checkUserRole() {
-        // 1. Fallback: Check if email matches known admin emails FIRST
-        //    This forces auto-creation of an admin profile so the system doesn't lock out admins
-        //    after a database reset, even if local auth claims say otherwise.
-        if (this.currentUser) {
-            const adminEmails = [
-                'jamal@home20.com', 'admin@sudanfree.com',
-                'ja1827082@gmail.com', 'puppeteer@test.com',
-                'jmal6068'
-            ];
-            const userEmail = this.currentUser.email || '';
-            const username = this.currentUser.username || this.currentUser.displayName || '';
-            const uidStr = this.currentUser.uid || '';
-            const isKnownAdmin = adminEmails.includes(userEmail) || userEmail.endsWith('@jhome.com') || adminEmails.includes(username) || uidStr.includes('jmal6068');
-            if (isKnownAdmin) {
-                const adminProfile = {
-                    uid: this.currentUser.uid,
-                    email: userEmail,
-                    name: this.currentUser.displayName || 'Admin',
-                    fullName: this.currentUser.displayName || 'Admin',
-                    role: 'ADMIN',
-                    createdAt: new Date().toISOString()
-                };
-                try {
-                    await UserRepository.createUserProfile(this.currentUser.uid, adminProfile);
-                } catch (provisionErr) {}
-                this.currentUser = { ...this.currentUser, ...adminProfile };
-                return true;
-            }
-        }
-
         try {
             // Load from Firestore users collection
             let userData = null;

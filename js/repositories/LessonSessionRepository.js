@@ -23,6 +23,11 @@ export class LessonSessionRepository {
         const sessionRef = db.collection('courses').doc(courseId).collection('lesson_sessions').doc(lessonId);
         const sessionId = lessonId;
 
+        const docSnap = await sessionRef.get();
+        if (docSnap.exists) {
+            return sessionId; // Session already exists, do not overwrite
+        }
+
         const sessionData = {
             metadata: {
                 sessionId: sessionId,

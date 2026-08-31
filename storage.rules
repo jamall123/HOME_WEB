@@ -16,7 +16,7 @@ service firebase.storage {
 
     function isCourseInstructor(courseId) {
       return (
-        firestore.get(/databases/(default)/documents/courses/$(courseId)).data.instructorId == request.auth.uid ||
+        (firestore.exists(/databases/(default)/documents/courses/$(courseId)) && firestore.get(/databases/(default)/documents/courses/$(courseId)).data.instructorId == request.auth.uid) ||
         (isSignedIn() && 'courseId' in request.auth.token && request.auth.token.courseId == courseId)
       );
     }
@@ -31,35 +31,25 @@ service firebase.storage {
     }
 
     function isAdmin() {
-      return request.auth.uid == 'jmal6068' || hasRole('ADMIN') || hasRole('SUPER_ADMIN') ||
-        (isSignedIn() && 'email' in request.auth.token && (
-          request.auth.token.email.matches('.*@jhome\\.com') ||
-          request.auth.token.email == 'admin@sudanfree.com' ||
-          request.auth.token.email == 'jamal@home20' ||
-          request.auth.token.email == 'jamal@home20.com' ||
-          request.auth.token.email == 'ja1827082@gmail.com' ||
-          request.auth.token.email == 'ja5009006@gmail.com' ||
-          request.auth.token.email == 'puppeteer@test.com'
-      )) ||
+      return hasRole('ADMIN') || hasRole('SUPER_ADMIN') || hasRole('admin') || hasRole('super_admin') ||
       (isSignedIn() && firestore.exists(path('/databases/(default)/documents/users/' + request.auth.uid)) && 
-       firestore.get(path('/databases/(default)/documents/users/' + request.auth.uid)).data.role == 'admin');
+       (firestore.get(path('/databases/(default)/documents/users/' + request.auth.uid)).data.role == 'admin' ||
+        firestore.get(path('/databases/(default)/documents/users/' + request.auth.uid)).data.role == 'ADMIN'));
     }
 
-    // Receipts: Anyone can upload (enrollment request), Admin can read
-    match /receipts/{allPaths=**} {
-      allow create: if true;
-      allow read: if isAdmin();
-      allow update, delete: if isAdmin();
+    // Receipts: Authenticated upload only, size limited, no overwrite
+    match /receipts/{courseId}/{fileName} {
+      allow create: if isSignedIn() 
+                    && resource == null
+                    && request.resource.size <= 5 * 1024 * 1024
+                    && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('application/pdf'));
+      allow read, update, delete: if isAdmin();
     }
     
     // Course Media (Slides, Videos, Audio)
-    // - Enrolled students can read
-    // - Instructors/Admins can write
+    // Legacy courses_media (Locked down)
     match /courses_media/{allPaths=**} {
-      // Allow read/write for now since path structure doesn't easily map to courseId
-      // without metadata or custom claims. Upgraded from completely public to Auth required.
-      allow read: if isSignedIn();
-      allow write: if isAdmin(); 
+      allow read, write: if isAdmin(); 
     }
     
     // Public Assets (Read public, Admin write)
@@ -72,47 +62,46 @@ service firebase.storage {
       allow write: if isAdmin();
     }
     
-    // Course Files (Thumbnails, Videos, etc.)
-    match /courses/{allPaths=**} {
+    // Course Root Files (Thumbnails, etc.) - Only files directly under courseId
+    match /courses/{courseId}/{fileName} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdmin() || isCourseInstructor(courseId);
     }
 
     // Instructor Profiles
     match /profiles/{uid}/{fileName} {
       allow read: if true;
-      // Allow user to write to their own profile, or Admin
       allow write: if isSignedIn() && (request.auth.uid == uid || isAdmin());
     }
 
     // Course Videos
     match /courses/{courseId}/videos/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read: if isEnrolled(courseId) || isCourseInstructor(courseId) || isAdmin();
+      allow write: if isCourseInstructor(courseId) || isAdmin();
     }
 
     // Course Slides
     match /courses/{courseId}/slides/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read: if isEnrolled(courseId) || isCourseInstructor(courseId) || isAdmin();
+      allow write: if isCourseInstructor(courseId) || isAdmin();
     }
 
     // Course Documents
     match /courses/{courseId}/documents/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read: if isEnrolled(courseId) || isCourseInstructor(courseId) || isAdmin();
+      allow write: if isCourseInstructor(courseId) || isAdmin();
     }
 
     // Course Channel
     match /courses/{courseId}/channel/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read: if isEnrolled(courseId) || isCourseInstructor(courseId) || isAdmin();
+      allow write: if isCourseInstructor(courseId) || isAdmin();
     }
 
     // Fallback for cached clients using channel_audio
     match /courses/{courseId}/channel_audio/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read: if isEnrolled(courseId) || isCourseInstructor(courseId) || isAdmin();
+      allow write: if isCourseInstructor(courseId) || isAdmin();
     }
 
     // Phase 8: Enterprise Course Resources

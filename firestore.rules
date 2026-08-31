@@ -14,21 +14,11 @@ service cloud.firestore {
 
     function isAdmin() {
       return hasRole('ADMIN') || hasRole('SUPER_ADMIN') || hasRole('admin') || hasRole('super_admin') ||
-        request.auth.uid == 'jmal6068' ||
-        // Fallback: email-based (for initial setup before custom claims are set)
-        (isSignedIn() && (
-          request.auth.token.email == 'jamal@home20.com' ||
-          request.auth.token.email == 'jamal@home20' ||
-          request.auth.token.email == 'admin@sudanfree.com' ||
-          request.auth.token.email == 'ja1827082@gmail.com' ||
-          request.auth.token.email == 'ja5009006@gmail.com' ||
-          request.auth.token.email == 'puppeteer@test.com' ||
-          request.auth.token.email.matches('.*@jhome\\.com')
-        )) ||
         // Database check fallback for dynamically created admins without custom claims
         (isSignedIn() && 
          exists(path("/databases/" + database + "/documents/users/" + request.auth.uid)) && 
-         get(path("/databases/" + database + "/documents/users/" + request.auth.uid)).data.role == 'admin');
+         (get(path("/databases/" + database + "/documents/users/" + request.auth.uid)).data.role == 'admin' ||
+          get(path("/databases/" + database + "/documents/users/" + request.auth.uid)).data.role == 'ADMIN'));
     }
 
     function isInstructorRole() {
