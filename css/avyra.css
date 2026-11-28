@@ -1,0 +1,827 @@
+/* ==========================================================================
+   AVYRA Global Super-App — Modern Midnight Dark-Mode Design System
+   Mobile-first, accessible, compositor-friendly animations
+   ========================================================================== */
+
+:root {
+    color-scheme: dark;
+
+    /* Midnight & Dark-Blue Palette */
+    --avyra-bg-deep: #040814;
+    --avyra-bg-midnight: #070D1F;
+    --avyra-surface: #0C152B;
+    --avyra-surface-elevated: #111E3A;
+    --avyra-surface-glass: rgba(12, 21, 43, 0.72);
+
+    /* Brand Accents */
+    --avyra-blue: #3B82F6;
+    --avyra-blue-bright: #60A5FA;
+    --avyra-cyan: #38BDF8;
+    --avyra-indigo: #6366F1;
+    --avyra-emerald: #10B981;
+    --avyra-amber: #F59E0B;
+
+    /* Text Hierarchy (WCAG AA+ contrast on #040814 / #0C152B) */
+    --avyra-text: #F8FAFC;
+    --avyra-text-secondary: #94A3B8;
+    --avyra-text-muted: #64748B;
+
+    /* Borders & Shadows */
+    --avyra-border: rgba(148, 163, 184, 0.14);
+    --avyra-border-hover: rgba(96, 165, 250, 0.38);
+    --avyra-shadow-card: 0 18px 40px -16px rgba(2, 6, 23, 0.75);
+    --avyra-shadow-glow: 0 12px 32px -8px rgba(59, 130, 246, 0.35);
+
+    /* Radii */
+    --avyra-radius-md: 16px;
+    --avyra-radius-lg: 22px;
+    --avyra-radius-xl: 30px;
+
+    /* Typography */
+    --font-ar: 'Cairo', 'Tajawal', system-ui, sans-serif;
+    --font-en: 'Plus Jakarta Sans', 'Outfit', 'Inter', system-ui, sans-serif;
+
+    /* Scrollbar Tokens (never animate scrollbar-color) */
+    --avyra-scrollbar-track: #060B18;
+    --avyra-scrollbar-thumb: #2A3F6E;
+    scrollbar-color: var(--avyra-scrollbar-thumb) var(--avyra-scrollbar-track);
+    accent-color: var(--avyra-blue);
+}
+
+/* Legacy scrollbar fallback for browsers without scrollbar-color */
+@supports not (scrollbar-color: auto) {
+    :root {
+        scrollbar-width: auto;
+    }
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+        background: var(--avyra-scrollbar-track);
+    }
+    ::-webkit-scrollbar-thumb {
+        background: var(--avyra-scrollbar-thumb);
+        border-radius: 999px;
+    }
+}
+
+/* Base Overrides for AVYRA Page */
+body.avyra-page {
+    background-color: var(--avyra-bg-deep);
+    background-image:
+        radial-gradient(ellipse 70% 45% at 50% -10%, rgba(59, 130, 246, 0.16), transparent 65%),
+        radial-gradient(ellipse 45% 35% at 88% 12%, rgba(56, 189, 248, 0.09), transparent 60%),
+        linear-gradient(180deg, #040814 0%, #070D1F 50%, #050915 100%);
+    color: var(--avyra-text);
+    font-family: var(--font-ar);
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+html[lang="en"] body.avyra-page {
+    font-family: var(--font-en);
+}
+
+/* Subtle architectural grid without visual clutter */
+body.avyra-page::before {
+    background-image:
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+    background-size: 96px 96px;
+}
+
+body.avyra-page::after {
+    background: none;
+}
+
+/* Accessible Visually Hidden & Skip Link */
+.visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+    position: fixed;
+    top: 16px;
+    inset-inline-start: 16px;
+    z-index: 10000;
+    padding: 0.75rem 1.25rem;
+    border-radius: 12px;
+    background: var(--avyra-blue);
+    color: #FFFFFF;
+    font-weight: 700;
+    text-decoration: none;
+    outline: 3px solid var(--avyra-cyan);
+    outline-offset: 3px;
+}
+
+/* High-contrast Keyboard Focus Ring */
+body.avyra-page :where(a:any-link, button):focus-visible {
+    outline: 2px solid var(--avyra-cyan);
+    outline-offset: 3px;
+}
+
+/* ==========================================================================
+   Header & Language Switcher
+   ========================================================================== */
+.avyra-page .glass-header {
+    background: rgba(4, 8, 20, 0.74);
+    border-bottom: 1px solid var(--avyra-border);
+    padding: 1rem 1.25rem;
+}
+
+.avyra-page .glass-header.scrolled {
+    background: rgba(4, 8, 20, 0.92);
+    padding: 0.75rem 1.25rem;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55);
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    z-index: 1001;
+}
+
+.lang-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 40px;
+    padding: 0.45rem 0.9rem;
+    border-radius: 9999px;
+    border: 1px solid var(--avyra-border);
+    background: rgba(17, 30, 58, 0.75);
+    color: var(--avyra-text);
+    font-family: var(--font-en);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.lang-toggle:hover {
+    background: rgba(59, 130, 246, 0.16);
+    border-color: var(--avyra-border-hover);
+}
+
+.lang-toggle:active {
+    transform: scale(0.97);
+}
+
+.lang-toggle i {
+    color: var(--avyra-cyan);
+    font-size: 0.9rem;
+}
+
+.avyra-page .hamburger-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+}
+
+.avyra-page .nav-overlay {
+    background: rgba(4, 8, 20, 0.96);
+}
+
+.avyra-page .close-btn {
+    position: absolute;
+    top: 1.5rem;
+    inset-inline-end: 1.5rem;
+    min-inline-size: 48px;
+    min-block-size: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid var(--avyra-border);
+    background: var(--avyra-surface);
+    color: var(--avyra-text);
+    font-size: 1.25rem;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.avyra-page .close-btn:hover {
+    background: rgba(59, 130, 246, 0.16);
+    border-color: var(--avyra-border-hover);
+}
+
+/* ==========================================================================
+   Main Layout & Mobile-First Spacing
+   ========================================================================== */
+.avyra-main {
+    padding-top: 6.5rem;
+}
+
+.avyra-section {
+    padding: 3.5rem 0;
+}
+
+.avyra-container {
+    width: 100%;
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 0 1.25rem;
+}
+
+/* ==========================================================================
+   Hero Section
+   ========================================================================== */
+.avyra-hero {
+    padding: 2rem 0 4rem;
+}
+
+.avyra-hero-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2.75rem;
+    align-items: center;
+}
+
+.avyra-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem 1rem;
+    border-radius: 9999px;
+    background: rgba(59, 130, 246, 0.12);
+    border: 1px solid rgba(96, 165, 250, 0.28);
+    color: var(--avyra-cyan);
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 1.25rem;
+}
+
+.avyra-badge-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--avyra-emerald);
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
+}
+
+.avyra-hero-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+.avyra-logo-mark {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #2563EB, #38BDF8);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--avyra-shadow-glow);
+    flex-shrink: 0;
+}
+
+.avyra-hero-title {
+    font-size: clamp(2.5rem, 6vw, 4.25rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.25rem;
+    color: var(--avyra-text);
+}
+
+.avyra-hero-title .avyra-gradient {
+    background: linear-gradient(135deg, #60A5FA 0%, #38BDF8 55%, #818CF8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.avyra-hero-desc {
+    font-size: 1.1rem;
+    line-height: 1.8;
+    color: var(--avyra-text-secondary);
+    max-width: 58ch;
+    margin-bottom: 2rem;
+}
+
+.avyra-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    margin-bottom: 2.25rem;
+}
+
+.avyra-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    min-block-size: 48px;
+    padding: 0.85rem 1.5rem;
+    border-radius: 14px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                box-shadow 0.25s ease,
+                background-color 0.25s ease,
+                border-color 0.25s ease;
+}
+
+.avyra-btn-primary {
+    background: linear-gradient(135deg, #2563EB 0%, #3B82F6 60%, #0EA5E9 100%);
+    color: #FFFFFF;
+    box-shadow: var(--avyra-shadow-glow);
+}
+
+.avyra-btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 38px -8px rgba(59, 130, 246, 0.5);
+}
+
+.avyra-btn-secondary {
+    background: rgba(17, 30, 58, 0.72);
+    color: var(--avyra-text);
+    border-color: var(--avyra-border);
+}
+
+.avyra-btn-secondary:hover {
+    background: rgba(30, 48, 86, 0.85);
+    border-color: var(--avyra-border-hover);
+    transform: translateY(-2px);
+}
+
+.avyra-btn:active {
+    transform: translateY(0) scale(0.98);
+}
+
+/* Quick Trust Metrics Row */
+.avyra-trust-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--avyra-border);
+}
+
+.avyra-trust-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.92rem;
+    color: var(--avyra-text-secondary);
+}
+
+.avyra-trust-item i {
+    color: var(--avyra-cyan);
+    font-size: 1rem;
+}
+
+/* ==========================================================================
+   Interactive Midnight Device Showcase
+   ========================================================================== */
+.avyra-showcase-card {
+    background: linear-gradient(155deg, rgba(17, 30, 58, 0.78), rgba(7, 13, 31, 0.92));
+    border: 1px solid var(--avyra-border);
+    border-radius: var(--avyra-radius-xl);
+    padding: 2rem 1.25rem;
+    box-shadow: var(--avyra-shadow-card);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.avyra-showcase-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 58%);
+    pointer-events: none;
+}
+
+.avyra-phone {
+    width: 100%;
+    max-width: 310px;
+    background: #060B18;
+    border: 6px solid #172544;
+    border-radius: 36px;
+    padding: 1.25rem 1rem 1.35rem;
+    box-shadow: 0 28px 60px -16px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    position: relative;
+    z-index: 1;
+}
+
+.avyra-phone-notch {
+    width: 84px;
+    height: 18px;
+    background: #101A32;
+    border-radius: 9999px;
+    margin: 0 auto 1.15rem;
+}
+
+.avyra-phone-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+
+.avyra-phone-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-en);
+    font-weight: 800;
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+    color: var(--avyra-text);
+}
+
+.avyra-phone-pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--avyra-emerald);
+    background: rgba(16, 185, 129, 0.14);
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+}
+
+/* Interactive Mode Switcher inside Phone */
+.avyra-phone-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
+    background: #0B1328;
+    padding: 0.3rem;
+    border-radius: 12px;
+    border: 1px solid var(--avyra-border);
+    margin-bottom: 1rem;
+}
+
+.avyra-phone-tab {
+    min-block-size: 36px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--avyra-text-secondary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.avyra-phone-tab[aria-pressed="true"] {
+    background: linear-gradient(135deg, #2563EB, #0EA5E9);
+    color: #FFFFFF;
+}
+
+.avyra-phone-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    list-style: none;
+}
+
+.avyra-phone-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 14px;
+    background: rgba(17, 30, 58, 0.68);
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.avyra-phone-item:hover {
+    border-color: rgba(56, 189, 248, 0.35);
+    transform: translateY(-1px);
+}
+
+.avyra-phone-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(59, 130, 246, 0.15);
+    color: var(--avyra-cyan);
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+
+.avyra-phone-item-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.avyra-phone-item-title {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--avyra-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.avyra-phone-item-sub {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--avyra-text-secondary);
+}
+
+.avyra-phone-rating {
+    font-family: var(--font-en);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--avyra-amber);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.avyra-phone-panel[hidden] {
+    display: none;
+}
+
+/* ==========================================================================
+   Section Headings & Card Grids
+   ========================================================================== */
+.avyra-section-header {
+    text-align: center;
+    max-width: 680px;
+    margin: 0 auto 3rem;
+}
+
+.avyra-eyebrow {
+    display: inline-block;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--avyra-cyan);
+    margin-bottom: 0.65rem;
+}
+
+.avyra-section-title {
+    font-size: clamp(1.85rem, 4vw, 2.75rem);
+    font-weight: 800;
+    line-height: 1.25;
+    margin-bottom: 0.85rem;
+    color: var(--avyra-text);
+}
+
+.avyra-section-sub {
+    font-size: 1.05rem;
+    color: var(--avyra-text-secondary);
+    line-height: 1.75;
+}
+
+/* Feature Cards Grid */
+.avyra-features-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+}
+
+.avyra-card {
+    background: linear-gradient(155deg, rgba(14, 24, 48, 0.82), rgba(8, 14, 30, 0.9));
+    border: 1px solid var(--avyra-border);
+    border-radius: var(--avyra-radius-lg);
+    padding: 1.75rem;
+    box-shadow: var(--avyra-shadow-card);
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+                border-color 0.3s ease,
+                box-shadow 0.3s ease;
+}
+
+.avyra-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--avyra-border-hover);
+    box-shadow: 0 24px 50px -18px rgba(2, 6, 23, 0.9);
+}
+
+.avyra-card-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    margin-bottom: 1.15rem;
+    background: rgba(59, 130, 246, 0.14);
+    color: var(--avyra-blue-bright);
+    border: 1px solid rgba(96, 165, 250, 0.2);
+}
+
+.avyra-card-icon.is-cyan {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--avyra-cyan);
+    border-color: rgba(56, 189, 248, 0.22);
+}
+
+.avyra-card-icon.is-emerald {
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--avyra-emerald);
+    border-color: rgba(16, 185, 129, 0.22);
+}
+
+.avyra-card-icon.is-amber {
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--avyra-amber);
+    border-color: rgba(245, 158, 11, 0.22);
+}
+
+.avyra-card-icon.is-indigo {
+    background: rgba(99, 102, 241, 0.16);
+    color: #A5B4FC;
+    border-color: rgba(129, 140, 248, 0.24);
+}
+
+.avyra-card-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 0.55rem;
+    color: var(--avyra-text);
+}
+
+.avyra-card-text {
+    font-size: 0.96rem;
+    line-height: 1.7;
+    color: var(--avyra-text-secondary);
+}
+
+/* ==========================================================================
+   How It Works — 3-Step Grid
+   ========================================================================== */
+.avyra-steps-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+}
+
+.avyra-step-card {
+    background: rgba(12, 21, 43, 0.65);
+    border: 1px solid var(--avyra-border);
+    border-radius: var(--avyra-radius-lg);
+    padding: 1.75rem;
+    position: relative;
+}
+
+.avyra-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--avyra-cyan);
+    font-family: var(--font-en);
+    font-weight: 800;
+    font-size: 0.95rem;
+    margin-bottom: 1rem;
+}
+
+/* ==========================================================================
+   Evolution & Global CTA Banner
+   ========================================================================== */
+.avyra-cta-banner {
+    background: linear-gradient(135deg, rgba(17, 30, 58, 0.92), rgba(7, 13, 31, 0.96));
+    border: 1px solid rgba(96, 165, 250, 0.24);
+    border-radius: var(--avyra-radius-xl);
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+    box-shadow: var(--avyra-shadow-card);
+    position: relative;
+    overflow: hidden;
+}
+
+.avyra-cta-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(59, 130, 246, 0.18), transparent 70%);
+    pointer-events: none;
+}
+
+.avyra-cta-inner {
+    position: relative;
+    z-index: 1;
+    max-width: 680px;
+    margin: 0 auto;
+}
+
+.avyra-cta-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.9rem;
+    margin-top: 1.75rem;
+}
+
+/* ==========================================================================
+   Motion — Compositor-Only & Reduced-Motion Respectful
+   ========================================================================== */
+.avyra-page .animate-fade-up {
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .avyra-page .animate-fade-up {
+        opacity: 0;
+        transform: translateY(22px);
+        transition: opacity 0.65s cubic-bezier(0.2, 0.8, 0.2, 1),
+                    transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .avyra-page .animate-fade-up.in-view {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .avyra-phone {
+        animation: avyra-float 6s ease-in-out infinite;
+    }
+
+    @keyframes avyra-float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-6px); }
+    }
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (Mobile-First)
+   ========================================================================== */
+@media (min-width: 640px) {
+    .avyra-container {
+        padding: 0 1.75rem;
+    }
+
+    .avyra-features-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.5rem;
+    }
+
+    .avyra-cta-banner {
+        padding: 3.5rem 2.5rem;
+    }
+}
+
+@media (min-width: 960px) {
+    .avyra-main {
+        padding-top: 7.5rem;
+    }
+
+    .avyra-section {
+        padding: 5rem 0;
+    }
+
+    .avyra-hero {
+        padding: 3rem 0 5.5rem;
+    }
+
+    .avyra-hero-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 4rem;
+    }
+
+    .avyra-features-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .avyra-steps-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.5rem;
+    }
+
+    .avyra-showcase-card {
+        padding: 2.75rem 2rem;
+    }
+}
+
+/* Footer polish on AVYRA page */
+.avyra-page footer {
+    margin-top: 4rem;
+    background: linear-gradient(180deg, rgba(4, 8, 20, 0.9), rgba(7, 13, 31, 0.98));
+    border-top: 1px solid var(--avyra-border);
+}
