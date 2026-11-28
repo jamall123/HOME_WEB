@@ -279,15 +279,185 @@ body.avyra-page :where(a:any-link, button):focus-visible {
 }
 
 .avyra-logo-mark {
-    width: 48px;
-    height: 48px;
+    width: 52px;
+    height: 52px;
     border-radius: 14px;
-    background: linear-gradient(135deg, #2563EB, #38BDF8);
+    overflow: hidden;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-shadow: var(--avyra-shadow-glow);
+    border: 1px solid rgba(96, 165, 250, 0.35);
     flex-shrink: 0;
+}
+
+.avyra-logo-mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.avyra-hero-visual-img {
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    border-radius: 22px;
+    display: block;
+    border: 1px solid rgba(96, 165, 250, 0.25);
+    box-shadow: 0 28px 60px -16px rgba(0, 0, 0, 0.85);
+    position: relative;
+    z-index: 1;
+}
+
+/* ==========================================================================
+   Official AVYRA Brand Gallery & Native Lightbox Dialog
+   ========================================================================== */
+.avyra-gallery-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+}
+
+.avyra-gallery-card {
+    background: linear-gradient(155deg, rgba(14, 24, 48, 0.85), rgba(7, 13, 31, 0.94));
+    border: 1px solid var(--avyra-border);
+    border-radius: var(--avyra-radius-lg);
+    overflow: hidden;
+    box-shadow: var(--avyra-shadow-card);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+                border-color 0.3s ease,
+                box-shadow 0.3s ease;
+}
+
+.avyra-gallery-card:hover {
+    transform: translateY(-5px);
+    border-color: var(--avyra-border-hover);
+    box-shadow: 0 24px 52px -18px rgba(2, 6, 23, 0.92);
+}
+
+.avyra-gallery-trigger {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0;
+    width: 100%;
+    cursor: zoom-in;
+    display: block;
+    overflow: hidden;
+}
+
+.avyra-gallery-trigger img {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.avyra-gallery-card:hover .avyra-gallery-trigger img {
+    transform: scale(1.03);
+}
+
+.avyra-gallery-caption {
+    padding: 1.15rem 1.25rem 1.35rem;
+}
+
+.avyra-gallery-caption h3 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--avyra-text);
+    margin-bottom: 0.35rem;
+}
+
+.avyra-gallery-caption p {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--avyra-text-secondary);
+}
+
+/* Native <dialog> Lightbox */
+.avyra-lightbox {
+    margin: auto;
+    padding: 0;
+    border: 1px solid rgba(96, 165, 250, 0.28);
+    border-radius: 22px;
+    background: #060B18;
+    color: var(--avyra-text);
+    max-width: min(92vw, 560px);
+    max-height: 92vh;
+    overflow: hidden;
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.9);
+}
+
+.avyra-lightbox::backdrop {
+    background: rgba(2, 6, 23, 0.86);
+    backdrop-filter: blur(8px);
+}
+
+.avyra-lightbox-inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+.avyra-lightbox-img {
+    width: 100%;
+    max-height: 82vh;
+    object-fit: contain;
+    display: block;
+    background: #040814;
+}
+
+.avyra-lightbox-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.2rem;
+    border-top: 1px solid var(--avyra-border);
+    background: #0A1226;
+}
+
+.avyra-lightbox-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--avyra-text);
+}
+
+.avyra-lightbox-close {
+    min-inline-size: 40px;
+    min-block-size: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--avyra-border);
+    background: rgba(17, 30, 58, 0.85);
+    color: var(--avyra-text);
+    font-size: 1rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.avyra-lightbox-close:hover {
+    background: rgba(59, 130, 246, 0.22);
+    border-color: var(--avyra-border-hover);
+}
+
+@media (min-width: 640px) {
+    .avyra-gallery-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.5rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .avyra-gallery-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
 }
 
 .avyra-hero-title {

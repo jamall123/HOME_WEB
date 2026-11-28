@@ -62,7 +62,18 @@ const TRANSLATIONS = {
         ctaTitle: 'من منصة محلية إلى تطبيق عالمي شامل',
         ctaDesc: 'تجمع AVYRA إرث الخبرة المحلية لـ SudanFree مع رؤية عالمية قابلة للتوسع، لتمكين المتاجر والحرفيين والمستخدمين في كل مكان.',
         ctaPartner: 'انضم كتاجر أو شريك',
-        footerSlogan: 'نبني تقنية اليوم.. لتمكين الغد'
+        footerSlogan: 'نبني تقنية اليوم.. لتمكين الغد',
+        galleryEyebrow: 'الهوية البصرية وتجربة التطبيق',
+        galleryTitle: 'نظرة حقيقية داخل تطبيق AVYRA',
+        gallerySub: 'استعرض شاشات التطبيق الفعلية: المتجر الموحد، سوق المنتجات، الخريطة الذكية، وملفات المهنيين الموثقين.',
+        gal1Title: 'كل ما تحتاجه في تطبيق واحد',
+        gal1Desc: 'واجهة رئيسية سلسة تجمع المتاجر، المهنيين، المجتمع، والخريطة الذكية.',
+        gal2Title: 'سوق المنتجات والمتاجر',
+        gal2Desc: 'اعرض منتجاتك لعملاء جدد، تواصل مع المشترين، وقدّم خيار التوصيل بسهولة.',
+        gal3Title: 'خريطة استكشاف ذكية',
+        gal3Desc: 'شاهد المهنيين والمتاجر القريبة منك على الخريطة وفلتر حسب الخدمة والتوثيق.',
+        gal4Title: 'أثبت مهارتك وابنِ سمعتك',
+        gal4Desc: 'شارة توثيق، تقييمات حقيقية، ومعرض أعمال متكامل لكل مهني ومستقل.'
     },
     en: {
         pageTitle: 'AVYRA | Global Commerce & Skilled Services Super-App — Jhome',
@@ -127,7 +138,18 @@ const TRANSLATIONS = {
         ctaTitle: 'From local origins to a borderless super-app',
         ctaDesc: 'AVYRA builds on the proven foundation of SudanFree with a modern, globally scalable architecture empowering stores, craftsmen, and customers everywhere.',
         ctaPartner: 'Partner With Us',
-        footerSlogan: 'Building today’s technology to empower tomorrow'
+        footerSlogan: 'Building today’s technology to empower tomorrow',
+        galleryEyebrow: 'Brand Identity & App Experience',
+        galleryTitle: 'Inside the AVYRA Super-App',
+        gallerySub: 'Explore real screens from AVYRA: the unified home hub, local products market, live smart map, and verified pro profiles.',
+        gal1Title: 'Everything Around You, One App',
+        gal1Desc: 'A unified home hub bringing together Shops, Pros, Community, and Smart Map.',
+        gal2Title: 'Products Market & Local Stores',
+        gal2Desc: 'Showcase products to new buyers, chat directly, and offer seamless delivery.',
+        gal3Title: 'Live Geo-Discovery Map',
+        gal3Desc: 'Find nearby professionals and verified stores on the map with instant filters.',
+        gal4Title: 'Prove Your Skill & Build Reputation',
+        gal4Desc: 'Verified badges, real client reviews, and a complete portfolio for every pro.'
     }
 };
 
@@ -188,6 +210,15 @@ function initLanguageSwitcher() {
             labelSpan.textContent = dict.langToggleLabel;
         }
 
+        document.querySelectorAll('[data-lang-src-ar]').forEach((img) => {
+            const nextSrc = lang === 'en'
+                ? img.getAttribute('data-lang-src-en')
+                : img.getAttribute('data-lang-src-ar');
+            if (nextSrc) {
+                img.setAttribute('src', nextSrc);
+            }
+        });
+
         html.dataset.currentLang = lang;
         try {
             localStorage.setItem('avyra_lang', lang);
@@ -218,7 +249,41 @@ function initLanguageSwitcher() {
     }
 }
 
+function initGalleryLightbox() {
+    const dialog = document.getElementById('avyra-lightbox');
+    const dialogImg = document.getElementById('avyra-lightbox-img');
+    const dialogTitle = document.getElementById('avyra-lightbox-title');
+    const closeBtn = document.getElementById('avyra-lightbox-close');
+    if (!dialog || !dialogImg || !dialogTitle) return;
+
+    document.querySelectorAll('.avyra-gallery-trigger').forEach((trigger) => {
+        trigger.addEventListener('click', () => {
+            const img = trigger.querySelector('img');
+            const card = trigger.closest('.avyra-gallery-card');
+            const heading = card ? card.querySelector('h3') : null;
+            if (!img) return;
+
+            dialogImg.src = img.currentSrc || img.src;
+            dialogImg.alt = img.alt || '';
+            dialogTitle.textContent = heading ? heading.textContent : 'AVYRA';
+            dialog.showModal();
+        });
+    });
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => dialog.close());
+    }
+
+    // Close when clicking outside the dialog surface (backdrop click)
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initPhoneTabs();
     initLanguageSwitcher();
+    initGalleryLightbox();
 });
